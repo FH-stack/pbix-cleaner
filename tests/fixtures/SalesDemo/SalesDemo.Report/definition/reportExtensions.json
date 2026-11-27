@@ -1,0 +1,15 @@
+{
+  "name": "extension",
+  "entities": [
+    {
+      "name": "Sales",
+      "measures": [
+        {
+          "name": "Report Only Measure",
+          "dataType": "Double",
+          "expression": "[Total Sales] * 1.1"
+        }
+      ]
+    }
+  ]
+}

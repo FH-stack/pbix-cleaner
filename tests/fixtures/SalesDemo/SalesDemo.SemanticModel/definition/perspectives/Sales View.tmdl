@@ -1,0 +1,8 @@
+perspective 'Sales View'
+
+	perspectiveTable Sales
+		perspectiveMeasure 'Total Sales'
+		perspectiveColumn OrderDate
+
+	perspectiveTable Product
+		perspectiveColumn Category

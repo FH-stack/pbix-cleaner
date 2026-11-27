@@ -1,0 +1,118 @@
+/// Fact table – one row per order line
+table Sales
+	lineageTag: 1d0c3d5e-0000-4000-8000-000000000010
+
+	/// Main KPI
+	measure 'Total Sales' = SUM(Sales[Amount])
+		formatString: #,0.00
+		displayFolder: KPIs
+		lineageTag: 1d0c3d5e-0000-4000-8000-000000000011
+
+	measure 'Total Cost' = SUM(Sales[Cost])
+		formatString: #,0.00
+		displayFolder: KPIs
+
+	measure Margin = [Total Sales] - [Total Cost]
+		formatString: #,0.00
+		displayFolder: KPIs
+
+	measure 'Margin %' =
+			// comment mentioning [Ghost Measure] must be ignored
+			VAR _sales = [Total Sales]
+			VAR _label = "[Not A Reference]"
+			RETURN
+				DIVIDE ( [Margin], _sales )
+		formatString: 0.0%
+		displayFolder: KPIs
+
+	measure 'Sales LY' = CALCULATE([Total Sales], SAMEPERIODLASTYEAR('Date'[Date]))
+		formatString: #,0.00
+
+	measure 'Sales by Ship Date' = ```
+			CALCULATE (
+				[Total Sales],
+				USERELATIONSHIP ( Sales[ShipDate], 'Date'[Date] )
+			)
+			```
+		formatString: #,0.00
+
+	measure 'Helper Base' = SUM(Sales[Quantity])
+
+	measure 'Old KPI' = IFERROR([Helper Base] * 2 / Sales[UnitPrice], 0)
+
+	measure 'Avg Price Legacy' = AVERAGEX(Sales, [UnitPrice])
+
+	column OrderID
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: OrderID
+
+	column OrderDate
+		dataType: dateTime
+		formatString: Long Date
+		summarizeBy: none
+		sourceColumn: OrderDate
+
+	column ShipDate
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: ShipDate
+
+	column DueDate
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: DueDate
+
+	column ProductKey
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: ProductKey
+
+	column CustomerKey
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: CustomerKey
+
+	column Quantity
+		dataType: int64
+		summarizeBy: sum
+		sourceColumn: Quantity
+
+	column UnitPrice
+		dataType: decimal
+		summarizeBy: sum
+		sourceColumn: UnitPrice
+
+	column Amount
+		dataType: decimal
+		isHidden
+		summarizeBy: sum
+		sourceColumn: Amount
+
+	column Cost
+		dataType: decimal
+		isHidden
+		summarizeBy: sum
+		sourceColumn: Cost
+
+	column 'Line Margin' = Sales[Amount] - Sales[Cost]
+		dataType: decimal
+		summarizeBy: sum
+
+	column LegacyFlag
+		dataType: string
+		summarizeBy: none
+		sourceColumn: LegacyFlag
+
+	partition Sales = m
+		mode: import
+		source =
+				let
+					Source = Sql.Database(Server, "dwh"),
+					Sales = Source{[Schema="dbo",Item="fact_sales"]}[Data]
+				in
+					Sales
+
+	annotation PBI_ResultType = Table

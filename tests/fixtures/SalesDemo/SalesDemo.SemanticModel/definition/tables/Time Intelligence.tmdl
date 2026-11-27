@@ -1,0 +1,27 @@
+table 'Time Intelligence'
+
+	calculationGroup
+		precedence: 1
+
+		calculationItem Current = SELECTEDMEASURE()
+
+		calculationItem PY = CALCULATE(SELECTEDMEASURE(), SAMEPERIODLASTYEAR('Date'[Date]))
+
+		calculationItem YTD =
+				CALCULATE (
+					SELECTEDMEASURE (),
+					DATESYTD ( 'Date'[Date] )
+				)
+			formatStringDefinition = "#,0"
+
+	column 'Time Calculation'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Name
+		sortByColumn: Ordinal
+
+	column Ordinal
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: Ordinal

@@ -1,0 +1,49 @@
+table Product
+	lineageTag: 2d0c3d5e-0000-4000-8000-000000000020
+
+	column ProductKey
+		dataType: int64
+		isHidden
+		isKey
+		summarizeBy: none
+		sourceColumn: ProductKey
+
+	column 'Product Name'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Product Name
+		sortByColumn: 'Product Sort'
+
+	column 'Product Sort'
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: Product Sort
+
+	column Category
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Category
+
+	column Subcategory
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Subcategory
+
+	column Color
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Color
+
+	hierarchy 'Product Hierarchy'
+		lineageTag: 2d0c3d5e-0000-4000-8000-000000000029
+
+		level Category
+			column: Category
+
+		level Subcategory
+			column: Subcategory
+
+	partition Product = m
+		mode: import
+		source = Sql.Database(Server, "dwh"){[Schema="dbo",Item="dim_product"]}[Data]

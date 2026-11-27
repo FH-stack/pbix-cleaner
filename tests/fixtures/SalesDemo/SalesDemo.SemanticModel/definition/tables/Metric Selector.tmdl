@@ -1,0 +1,36 @@
+table 'Metric Selector'
+
+	column 'Metric Selector'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: [Value1]
+		sortByColumn: 'Metric Selector Order'
+
+		relatedColumnDetails
+			groupByColumn: 'Metric Selector Fields'
+
+		extendedProperty ParameterMetadata =
+				{
+				  "version": 3,
+				  "kind": 2
+				}
+
+	column 'Metric Selector Fields'
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: [Value2]
+
+	column 'Metric Selector Order'
+		dataType: int64
+		isHidden
+		summarizeBy: sum
+		sourceColumn: [Value3]
+
+	partition 'Metric Selector' = calculated
+		mode: import
+		source =
+				{
+					("Total Sales", NAMEOF('Sales'[Total Sales]), 0),
+					("Margin %", NAMEOF('Sales'[Margin %]), 1)
+				}

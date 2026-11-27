@@ -1,0 +1,22 @@
+relationship a1b2c3d4-0000-4000-8000-000000000001
+	fromColumn: Sales.ProductKey
+	toColumn: Product.ProductKey
+
+relationship a1b2c3d4-0000-4000-8000-000000000002
+	crossFilteringBehavior: bothDirections
+	fromColumn: Sales.CustomerKey
+	toColumn: Customer.CustomerKey
+
+relationship a1b2c3d4-0000-4000-8000-000000000003
+	fromColumn: Sales.OrderDate
+	toColumn: Date.Date
+
+relationship a1b2c3d4-0000-4000-8000-000000000004
+	isActive: false
+	fromColumn: Sales.ShipDate
+	toColumn: Date.Date
+
+relationship a1b2c3d4-0000-4000-8000-000000000005
+	isActive: false
+	fromColumn: Sales.DueDate
+	toColumn: Date.Date

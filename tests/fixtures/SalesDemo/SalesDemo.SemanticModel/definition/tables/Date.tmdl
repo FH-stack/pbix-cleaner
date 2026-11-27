@@ -1,0 +1,34 @@
+table Date
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		summarizeBy: none
+		sourceColumn: Date
+
+	column Year
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Year
+
+	column 'Month Name'
+		dataType: string
+		summarizeBy: none
+		sourceColumn: Month Name
+		sortByColumn: 'Month Number'
+
+	column 'Month Number'
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: Month Number
+
+	column 'Fiscal Week'
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: Fiscal Week
+
+	partition Date = m
+		mode: import
+		source = Sql.Database(Server, "dwh"){[Schema="dbo",Item="dim_date"]}[Data]

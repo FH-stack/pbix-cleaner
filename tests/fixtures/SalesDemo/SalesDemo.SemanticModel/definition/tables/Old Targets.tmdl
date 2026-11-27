@@ -1,0 +1,11 @@
+table 'Old Targets'
+
+	measure 'Target Total' = SUM('Old Targets'[Target])
+
+	column Target
+		dataType: decimal
+		sourceColumn: Target
+
+	partition 'Old Targets' = m
+		mode: import
+		source = #"Old Staging"

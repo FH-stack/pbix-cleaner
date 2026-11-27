@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pbicleaner"
+version = "0.1.0"
+description = "Local audit, export and cleanup toolkit for Power BI projects (PBIP/TMDL)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []  # the analysis core is pure standard library
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+export = ["openpyxl>=3.1", "jinja2>=3.1"]           # step 2
+ui = ["fastapi>=0.110", "uvicorn>=0.29"]            # local web UI
+live = ["pythonnet>=3.0"]                            # TOM/ADOMD bridge to Power BI Desktop (Windows)
+
+[project.scripts]
+pbicleaner = "pbicleaner.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

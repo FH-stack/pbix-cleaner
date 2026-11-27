@@ -1,0 +1,82 @@
+"""Command line interface.
+
+    pbicleaner analyze <path> [--report other.Report ...] [--json out.json] [--no-rls]
+    pbicleaner why <path> "measure:Sales[Total Sales]"
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from .analysis.analyzer import AnalysisOptions, analyze
+
+
+def _print_summary(res, show_all: bool) -> None:
+    s = res.summary()
+    h = s["health"]
+    print(f"Model   : {s['model']} ({s['model_format']})")
+    for r in s["reports"]:
+        thin = " [thin]" if r["thin"] else ""
+        print(f"Report  : {r['name']} ({r['format']}{thin}) - {r['pages']} pages, "
+              f"{r['visuals']} visuals, {r['bookmarks']} bookmarks")
+    print(f"Health  : {h['score']}/100 (grade {h['grade']})")
+    print("\nObjects (unused / total)")
+    for k, v in s["objects"].items():
+        if v["total"]:
+            print(f"  {k:<13} {v['unused']:>4} / {v['total']}")
+    print(f"\nFindings: {s['findings']['error']} errors, {s['findings']['warning']} warnings, "
+          f"{s['findings']['info']} infos")
+    for f in res.findings:
+        if f.severity == "info" and not show_all:
+            continue
+        print(f"  [{f.severity.upper():7}] {f.rule:<28} {f.message}")
+    for w in s["warnings"]:
+        print(f"\n! {w}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="pbicleaner", description="Audit Power BI PBIP/TMDL projects locally.")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    a = sub.add_parser("analyze", help="analyse a .pbip / folder / .SemanticModel / .Report / .pbit")
+    a.add_argument("path")
+    a.add_argument("--report", action="append", default=[], help="extra *.Report folder using the same model")
+    a.add_argument("--json", dest="json_out", help="write the full analysis (graph included) to this file")
+    a.add_argument("--no-rls", action="store_true", help="do not count RLS expressions as usage")
+    a.add_argument("--keep", action="append", default=[], help="node id to always treat as used")
+    a.add_argument("--all", action="store_true", help="also print info-level findings")
+
+    w = sub.add_parser("why", help="explain why an object is used (or that it is not)")
+    w.add_argument("path")
+    w.add_argument("object", help="node id, e.g. \"measure:Sales[Total Sales]\"")
+    w.add_argument("--report", action="append", default=[])
+
+    args = p.parse_args(argv)
+    if args.cmd == "analyze":
+        res = analyze(args.path, args.report, AnalysisOptions(include_rls=not args.no_rls, keep=args.keep))
+        _print_summary(res, args.all)
+        if args.json_out:
+            Path(args.json_out).write_text(json.dumps(res.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
+            print(f"\nJSON written to {args.json_out}")
+        return 1 if res.summary()["findings"]["error"] else 0
+    if args.cmd == "why":
+        res = analyze(args.path, args.report)
+        if args.object not in res.graph.nodes:
+            print(f"unknown object {args.object}", file=sys.stderr)
+            return 2
+        info = res.usage.usage.get(args.object)
+        if not info or not info.used:
+            print(f"{args.object} is NOT used.")
+        else:
+            print(f"{args.object} is used by: {', '.join(info.used_by)}")
+            for step in res.why(args.object):
+                print(f"  {step}")
+        deps = res.graph.dependents(args.object)
+        if deps:
+            print("Direct dependents:")
+            for d in sorted(set(deps)):
+                print(f"  {d}")
+        return 0
+    return 2

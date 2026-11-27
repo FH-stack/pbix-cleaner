@@ -1,0 +1,11 @@
+{
+  "items": [
+    {
+      "name": "grp1",
+      "displayName": "Focus",
+      "children": [
+        "bm1"
+      ]
+    }
+  ]
+}

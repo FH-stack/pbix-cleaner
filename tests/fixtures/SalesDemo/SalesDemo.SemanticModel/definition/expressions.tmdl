@@ -1,0 +1,11 @@
+expression Server = "sql-prod.contoso.local" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 0b6f2c1e-0000-4000-8000-000000000001
+	queryGroup: Parameters
+
+expression 'Old Staging' =
+		let
+			Source = Sql.Database(Server, "staging"),
+			Data = Source{[Schema="dbo",Item="old_sales"]}[Data]
+		in
+			Data
+	lineageTag: 0b6f2c1e-0000-4000-8000-000000000002

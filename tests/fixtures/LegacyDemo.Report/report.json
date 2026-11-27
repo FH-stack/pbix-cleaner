@@ -1,0 +1,24 @@
+{
+  "config": "{\"bookmarks\": [{\"displayName\": \"Group\", \"name\": \"g1\", \"children\": [{\"name\": \"b1\", \"displayName\": \"By segment\", \"explorationState\": {\"activeSection\": \"s1\", \"filters\": {\"byExpr\": [{\"expression\": {\"Column\": {\"Expression\": {\"SourceRef\": {\"Entity\": \"Customer\"}}, \"Property\": \"Segment\"}}}]}}}]}]}",
+  "filters": "[{\"name\": \"f1\", \"expression\": {\"Column\": {\"Expression\": {\"SourceRef\": {\"Entity\": \"Date\"}}, \"Property\": \"Fiscal Week\"}}, \"type\": \"Advanced\"}]",
+  "sections": [
+    {
+      "name": "s1",
+      "displayName": "Legacy page",
+      "ordinal": 0,
+      "filters": "[]",
+      "config": "{}",
+      "visualContainers": [
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "width": 100,
+          "height": 100,
+          "config": "{\"name\": \"v1\", \"singleVisual\": {\"visualType\": \"barChart\", \"projections\": {\"Category\": [{\"queryRef\": \"p.Color\"}], \"Y\": [{\"queryRef\": \"Sales.Old KPI\"}]}, \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"p\", \"Entity\": \"Product\", \"Type\": 0}, {\"Name\": \"s\", \"Entity\": \"Sales\", \"Type\": 0}], \"Select\": [{\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"p\"}}, \"Property\": \"Color\"}, \"Name\": \"Product.Color\"}, {\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"s\"}}, \"Property\": \"Old KPI\"}, \"Name\": \"Sales.Old KPI\"}]}}}",
+          "filters": "[]"
+        }
+      ]
+    }
+  ]
+}
