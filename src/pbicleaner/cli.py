@@ -54,6 +54,11 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("--report", action="append", default=[])
 
     args = p.parse_args(argv)
+    if not Path(args.path).exists():
+        print(f"Chemin introuvable : {args.path}\n"
+              "Indique le chemin d'un .pbip, d'un dossier de projet, d'un *.SemanticModel, "
+              "d'un *.Report, d'un .pbit ou d'un .pbix.", file=sys.stderr)
+        return 2
     if args.cmd == "analyze":
         res = analyze(args.path, args.report, AnalysisOptions(include_rls=not args.no_rls, keep=args.keep))
         _print_summary(res, args.all)
