@@ -3,4 +3,4 @@ from .analysis.analyzer import AnalysisOptions, AnalysisResult, analyze, analyze
 from .loaders.project import load_project
 
 __all__ = ["analyze", "analyze_project", "load_project", "AnalysisOptions", "AnalysisResult"]
-__version__ = "0.2.0"
+__version__ = "0.3.0"

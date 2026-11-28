@@ -47,6 +47,8 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--no-rls", action="store_true", help="do not count RLS expressions as usage")
     a.add_argument("--keep", action="append", default=[], help="node id to always treat as used")
     a.add_argument("--all", action="store_true", help="also print info-level findings")
+    a.add_argument("--html", dest="html_out", help="rapport HTML interactif autonome")
+    a.add_argument("--xlsx", dest="xlsx_out", help="classeur Excel multi-onglets")
 
     w = sub.add_parser("why", help="explain why an object is used (or that it is not)")
     w.add_argument("path")
@@ -57,13 +59,31 @@ def main(argv: list[str] | None = None) -> int:
     u.add_argument("--port", type=int, default=8765)
     u.add_argument("--no-browser", action="store_true")
 
+    sub.add_parser("desktop", help="lister les fichiers ouverts dans Power BI Desktop (Windows)")
+
     args = p.parse_args(argv)
     if args.cmd == "ui":
         from .web.server import serve
 
         serve(args.port, not args.no_browser)
         return 0
-    if not Path(args.path).exists():
+    if args.cmd == "desktop":
+        from .loaders import live
+
+        d = live.discover()
+        if not d.get("available"):
+            print(d.get("message", "indisponible"))
+            return 2
+        if not d["instances"]:
+            print("Aucun fichier ouvert dans Power BI Desktop.")
+        for i in d["instances"]:
+            print(f"localhost:{i['port']:<6} {i['name']}  {i.get('pbix') or ''}")
+        if d.get("restricted"):
+            print("\n! " + live.CLM_HELP)
+        return 0
+    from .loaders.project import is_live_path
+
+    if not is_live_path(args.path) and not Path(args.path).exists():
         print(f"Chemin introuvable : {args.path}\n"
               "Indique le chemin d'un .pbip, d'un dossier de projet, d'un *.SemanticModel, "
               "d'un *.Report, d'un .pbit ou d'un .pbix.", file=sys.stderr)
@@ -74,6 +94,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.json_out:
             Path(args.json_out).write_text(json.dumps(res.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8")
             print(f"\nJSON written to {args.json_out}")
+        if args.html_out or args.xlsx_out:
+            from .export import export_html, export_xlsx
+
+            if args.html_out:
+                print(f"Rapport HTML : {export_html(res, args.html_out, args.path)}")
+            if args.xlsx_out:
+                print(f"Classeur Excel : {export_xlsx(res, args.xlsx_out, args.path)}")
         return 1 if res.summary()["findings"]["error"] else 0
     if args.cmd == "why":
         res = analyze(args.path, args.report)

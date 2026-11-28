@@ -77,6 +77,11 @@ def analyze_project(project: Project, options: Optional[AnalysisOptions] = None)
     options = options or AnalysisOptions()
     build = build_graph(project)
     model = project.model
+    if model is not None and model.sizes:
+        for nid, size in model.sizes.items():
+            node = build.graph.nodes.get(nid)
+            if node is not None:
+                node.attrs["size"] = size
     if model is None:
         from ..model.semantic import SemanticModel
         model = SemanticModel(name="<none>")

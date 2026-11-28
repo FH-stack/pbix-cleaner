@@ -34,6 +34,6 @@ def test_pbix_report_only_with_guidance(tmp_path):
     _write_zip(p, with_schema=False)
     res = analyze(p)
     assert res.project.model is None
-    assert any("format PBIP" in w for w in res.summary()["warnings"])
+    assert any("Power BI Desktop" in w for w in res.summary()["warnings"])
     # without a model, report fields cannot be checked: no false "broken" errors
     assert not any(f.rule == "BROKEN_REFERENCE" for f in res.findings)

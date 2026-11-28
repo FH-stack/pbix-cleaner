@@ -1,6 +1,7 @@
 """Orchestration: backup -> plan -> (dry-run | execute) -> validation -> rollback if needed."""
 from __future__ import annotations
 
+import copy
 import os
 import shutil
 import tempfile
@@ -86,8 +87,10 @@ def validate(before: AnalysisResult, after: AnalysisResult, plan: Plan) -> dict:
     if model_after is None:
         problems.append("le modèle ne se charge plus")
     else:
+        known = set(before.project.model.warnings) if before.project.model else set()
         for w in model_after.warnings:
-            problems.append(f"TMDL invalide : {w}")
+            if w not in known:
+                problems.append(f"modèle invalide : {w}")
     deleted = plan.ids("delete")
     for nid, info in before.usage.usage.items():
         if info.used and nid not in deleted and nid not in after.graph.nodes:
@@ -114,8 +117,10 @@ def preview(path: str | Path, delete: list[str], hide: Optional[list[str]] = Non
             extra_reports: Optional[list] = None, options: Optional[AnalysisOptions] = None,
             remove_in_power_query: bool = True) -> dict:
     """Dry-run: apply the plan on a temporary copy and analyse the result. Nothing is written."""
-    path = Path(path).resolve()
     before = analyze(path, extra_reports, options)
+    if before.project.live:
+        return _live_run(before, delete, hide, options, dry_run=True)
+    path = Path(path).resolve()
     plan = build_plan(before, delete, hide)
     out = {"plan": plan.to_dict(), "dry_run": True}
     if not plan.actions:
@@ -151,8 +156,10 @@ def execute(path: str | Path, delete: list[str], hide: Optional[list[str]] = Non
             extra_reports: Optional[list] = None, options: Optional[AnalysisOptions] = None,
             remove_in_power_query: bool = True) -> dict:
     """Real run: backup, apply, validate; automatic rollback if validation fails."""
-    path = Path(path).resolve()
     before = analyze(path, extra_reports, options)
+    if before.project.live:
+        return _live_run(before, delete, hide, options, dry_run=False, path=path, extra_reports=extra_reports)
+    path = Path(path).resolve()
     plan = build_plan(before, delete, hide)
     out = {"plan": plan.to_dict(), "dry_run": False}
     if not plan.actions:
@@ -176,4 +183,96 @@ def execute(path: str | Path, delete: list[str], hide: Optional[list[str]] = Non
         return out
     out["rolled_back"] = False
     out.update(_summary_diff(before, after))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# .pbix opened in Power BI Desktop
+# ---------------------------------------------------------------------------
+def live_operations(result: AnalysisResult, plan: Plan) -> list[dict]:
+    ops = []
+    for a in plan.actions:
+        n = result.graph.nodes[a.object_id]
+        ops.append({"action": a.action, "kind": n.kind, "table": n.name if n.kind == g.TABLE else n.table,
+                    "name": n.name, "label": a.label})
+    return ops
+
+
+def simulate_bim(bim: dict, ops: list[dict]) -> dict:
+    """Apply live operations to a copy of the TMSL database (in-memory dry-run)."""
+    data = copy.deepcopy(bim)
+    tables = {t.get("name"): t for t in data.get("model", data).get("tables", [])}
+    for op in ops:
+        t = tables.get(op["table"])
+        if t is None:
+            continue
+        if op["action"] == "delete" and op["kind"] == g.MEASURE:
+            t["measures"] = [m for m in t.get("measures", []) if m.get("name") != op["name"]]
+        elif op["action"] == "hide":
+            if op["kind"] == g.TABLE:
+                t["isHidden"] = True
+            else:
+                key = "columns" if op["kind"] == g.COLUMN else "measures"
+                for o in t.get(key, []):
+                    if o.get("name") == op["name"]:
+                        o["isHidden"] = True
+    return data
+
+
+def _analyze_bim(before: AnalysisResult, bim: dict, options) -> AnalysisResult:
+    from ..analysis.analyzer import analyze_project
+    from ..loaders.bim import load_bim_dict
+    from ..loaders.project import Project
+
+    model = load_bim_dict(bim, source_format="live")
+    model.name = before.project.model.name
+    model.sizes = dict(before.project.model.sizes)
+    proj = Project(source=before.project.source, model=model, reports=before.project.reports)
+    proj.live = dict(before.project.live, bim=bim)
+    return analyze_project(proj, options)
+
+
+def _live_backup(pbix: Optional[str]) -> Optional[Path]:
+    if not pbix or not Path(pbix).is_file():
+        return None
+    src = Path(pbix)
+    dest = src.parent / "_pbicleaner_backups" / f"{src.stem}_{datetime.now():%Y%m%d-%H%M%S}{src.suffix}"
+    dest.parent.mkdir(exist_ok=True)
+    shutil.copy2(src, dest)
+    return dest
+
+
+def _live_run(before: AnalysisResult, delete, hide, options, dry_run: bool, path=None, extra_reports=None) -> dict:
+    from ..loaders import live
+
+    info = before.project.live
+    plan = build_plan(before, delete, hide)
+    ops = live_operations(before, plan)
+    out = {"plan": plan.to_dict(), "dry_run": dry_run, "live": True}
+    if not ops:
+        out.update({"validation": {"ok": True, "problems": []}, "log": None, "backup": None})
+        return out
+    simulated = _analyze_bim(before, simulate_bim(info["bim"], ops), options)
+    validation = validate(before, simulated, plan)
+    log = {"operations": ops, "files_modified": [], "files_deleted": []}
+    if dry_run or not validation["ok"]:
+        out.update({"validation": validation, "log": log, "rolled_back": False, "backup": None})
+        if not validation["ok"] and not dry_run:
+            validation["problems"].insert(0, "simulation refusée : aucune modification n'a été envoyée à Power BI Desktop")
+        out.update(_summary_diff(before, simulated))
+        return out
+    backup = _live_backup(info.get("pbix"))
+    out["backup"] = str(backup) if backup else None
+    try:
+        log["applied"] = live.apply_changes(info["port"], ops, info.get("exe_dir"))
+        after = analyze(path, extra_reports, options)
+        validation = validate(before, after, plan)
+    except Exception as exc:  # noqa: BLE001
+        after, validation = None, {"ok": False, "problems": [str(exc)]}
+    if not validation["ok"]:
+        validation["problems"].append(
+            "Pour annuler : ferme Power BI Desktop SANS enregistrer, le fichier .pbix reste intact.")
+    out.update({"validation": validation, "log": log, "rolled_back": False})
+    if after is not None:
+        out.update(_summary_diff(before, after))
     return out

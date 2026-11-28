@@ -8,9 +8,12 @@ with the python.org installer); if it is missing the UI falls back to a path fie
 from __future__ import annotations
 
 import json
+import tempfile
 import threading
 import traceback
 import webbrowser
+from datetime import datetime
+from urllib.parse import quote
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -19,27 +22,50 @@ from typing import Any
 from .. import __version__
 from ..analysis.analyzer import AnalysisOptions, analyze
 from ..cleanup.runner import execute, preview, restore_backup
+from ..export import default_name, export_html, export_xlsx
+from ..loaders import live
+from ..loaders.project import is_live_path
 from .payload import build_payload
 
 STATIC = Path(__file__).parent / "static"
 STATE_DIR = Path.home() / ".pbicleaner"
 _dialog_lock = threading.Lock()
+_last: dict[str, Any] = {}  # last analysis (reused by exports)
 
 
 # ---------------------------------------------------------------------------
-def _recent() -> list[str]:
+def _load_recent() -> list[dict]:
     try:
         data = json.loads((STATE_DIR / "recent.json").read_text(encoding="utf-8"))
-        return [p for p in data if Path(p).exists()][:8]
     except (OSError, ValueError):
         return []
+    out = []
+    for item in data:
+        if isinstance(item, str):  # v0.2 format
+            item = {"path": item}
+        if isinstance(item, dict) and item.get("path") and Path(item["path"]).exists():
+            out.append(item)
+    return out[:10]
 
 
-def _remember(path: str) -> None:
-    items = [path] + [p for p in _recent() if p != path]
+def _recent() -> list[dict]:
+    return _load_recent()
+
+
+def _remember(path: str, payload: dict | None = None) -> None:
+    entry = {"path": path}
+    if payload:
+        s = payload["summary"]
+        entry.update({
+            "name": s.get("model") or Path(path).stem, "format": s.get("model_format"),
+            "score": s["health"]["score"], "grade": s["health"]["grade"],
+            "unused": sum(v["unused"] for v in s["objects"].values()),
+            "errors": s["findings"]["error"], "date": datetime.now().strftime("%d/%m/%Y %H:%M"),
+        })
+    items = [entry] + [p for p in _load_recent() if p["path"] != path]
     try:
         STATE_DIR.mkdir(exist_ok=True)
-        (STATE_DIR / "recent.json").write_text(json.dumps(items[:8], ensure_ascii=False), encoding="utf-8")
+        (STATE_DIR / "recent.json").write_text(json.dumps(items[:10], ensure_ascii=False), encoding="utf-8")
     except OSError:
         pass
 
@@ -68,7 +94,7 @@ def pick_path(mode: str) -> str | None:
                 p = filedialog.askopenfilename(
                     parent=root,
                     title="Choisir un projet Power BI",
-                    filetypes=[("Projets Power BI", "*.pbip *.pbit *.pbix"), ("Tous les fichiers", "*.*")],
+                    filetypes=[("Power BI", "*.pbip *.pbix *.pbit *.vpax *.bim"), ("Tous les fichiers", "*.*")],
                 )
         finally:
             root.destroy()
@@ -79,7 +105,11 @@ def _options(body: dict) -> AnalysisOptions:
     return AnalysisOptions(include_rls=body.get("include_rls", True), keep=body.get("keep", []))
 
 
-def _backups_for(path: str) -> list[dict]:
+def _backups_for(path: str, pbix: str | None = None) -> list[dict]:
+    if is_live_path(path):
+        if not pbix:
+            return []
+        path = pbix
     p = Path(path)
     roots = {p.parent if p.is_file() else p, (p.parent if p.is_file() else p).parent}
     out = []
@@ -88,7 +118,9 @@ def _backups_for(path: str) -> list[dict]:
         if bdir.is_dir():
             for b in sorted(bdir.iterdir(), reverse=True):
                 if b.is_dir():
-                    out.append({"path": str(b), "name": b.name})
+                    out.append({"path": str(b), "name": b.name, "kind": "folder"})
+                elif b.suffix.lower() == ".pbix":
+                    out.append({"path": str(b), "name": b.name, "kind": "pbix"})
     return out
 
 
@@ -114,7 +146,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in ("/", "/index.html"):
             self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
         elif self.path == "/api/state":
-            self._json({"version": __version__, "recent": _recent(), "dialogs": _tk_available()})
+            self._json({"version": __version__, "recent": _recent(), "dialogs": _tk_available(),
+                        "windows": live.IS_WINDOWS})
+        elif self.path == "/api/desktop":
+            self._json(live.discover())
         else:
             self._send(404, b"not found", "text/plain")
 
@@ -133,14 +168,41 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"path": pick_path(body.get("mode", "file"))})
             elif route == "/api/analyze":
                 path = body["path"].strip().strip('"')
-                if not Path(path).exists():
+                if not is_live_path(path) and not Path(path).exists():
                     self._json({"error": f"Chemin introuvable : {path}"}, 400)
                     return
-                res = analyze(path, body.get("reports") or [], _options(body))
-                _remember(path)
+                live.invalidate()  # always re-read an open Power BI Desktop model
+                reports = body.get("reports") or []
+                res = analyze(path, reports, _options(body))
                 payload = build_payload(res, path)
-                payload["backups"] = _backups_for(path)
+                info = res.project.live
+                payload["live"] = {k: v for k, v in info.items() if k != "bim"} if info else None
+                payload["reports_extra"] = reports
+                payload["backups"] = _backups_for(path, info.get("pbix") if info else None)
+                _last.update({"key": json.dumps([path, reports]), "result": res})
+                remembered = info.get("pbix") if info and info.get("pbix") else path
+                if not is_live_path(remembered):
+                    _remember(remembered, payload)
                 self._json(payload)
+            elif route == "/api/export":
+                path = body["path"]
+                reports = body.get("reports") or []
+                key = json.dumps([path, reports])
+                res = _last["result"] if _last.get("key") == key else analyze(path, reports, _options(body))
+                fmt = body.get("format", "html")
+                suffix = "xlsx" if fmt == "xlsx" else "html"
+                with tempfile.TemporaryDirectory() as tmp:
+                    out = Path(tmp) / f"export.{suffix}"
+                    (export_xlsx if fmt == "xlsx" else export_html)(res, out, path)
+                    data = out.read_bytes()
+                name = default_name(res, suffix)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                 if fmt == "xlsx" else "text/html; charset=utf-8")
+                self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{quote(name)}")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
             elif route == "/api/preview":
                 self._json(preview(body["path"], body.get("delete", []), body.get("hide", []),
                                    body.get("reports") or [], _options(body), body.get("remove_pq", True)))
@@ -150,6 +212,10 @@ class Handler(BaseHTTPRequestHandler):
             elif route == "/api/restore":
                 b = Path(body["backup"])
                 if b.parent.name != "_pbicleaner_backups" or not b.is_dir():
+                    if b.parent.name == "_pbicleaner_backups" and b.suffix.lower() == ".pbix":
+                        self._json({"error": "pour revenir à cette copie .pbix : ferme Power BI Desktop sans "
+                                             f"enregistrer, ou ouvre directement {b}"}, 400)
+                        return
                     self._json({"error": "sauvegarde invalide"}, 400)
                     return
                 self._json({"restored": restore_backup(b, b.parent.parent)})

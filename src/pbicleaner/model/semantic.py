@@ -213,9 +213,10 @@ class SemanticModel:
     cultures: list[str] = field(default_factory=list)
     compatibility_level: Optional[int] = None
     discourage_implicit_measures: bool = False
-    source_format: str = "unknown"  # tmdl | bim | pbit
+    source_format: str = "unknown"  # tmdl | bim | pbit | live | vpax
     root_path: Optional[str] = None
     warnings: list[str] = field(default_factory=list)
+    sizes: dict[str, int] = field(default_factory=dict)  # node id -> bytes (live / vpax only)
 
     # ---- lookup helpers (case-insensitive, like the engine) -----------------
     def find_table(self, name: str) -> Optional[Table]:

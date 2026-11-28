@@ -75,6 +75,22 @@ def default_selection(result: AnalysisResult) -> dict:
             delete.append(f.object_id)
         elif f.cleanup_action == "hide":
             hide.append(f.object_id)
+    model = result.project.model
+    if model is not None and model.source_format == "live":
+        # Power BI Desktop only lets external tools delete measures: hide the rest instead
+        graph = result.graph
+        dead_tables = {graph.nodes[i].name for i in delete if i in graph.nodes and graph.nodes[i].kind == g.TABLE}
+        keep_delete = []
+        for nid in delete:
+            n = graph.nodes.get(nid)
+            if n is None:
+                continue
+            if n.kind == g.MEASURE and n.attrs.get("origin") != "report":
+                keep_delete.append(nid)
+            elif n.kind in HIDEABLE and not n.attrs.get("hidden") and not n.attrs.get("auto_date") \
+                    and not (n.kind != g.TABLE and n.table in dead_tables):
+                hide.append(nid)
+        delete = keep_delete
     return {"delete": sorted(set(delete)), "hide": sorted(set(hide))}
 
 
@@ -85,11 +101,13 @@ def build_plan(result: AnalysisResult, delete: list[str], hide: Optional[list[st
     if model is None:
         plan.notes.append("Aucun modèle chargé : rien à optimiser.")
         return plan
-    if model.source_format != "tmdl":
+    live = model.source_format == "live"
+    if not live and model.source_format != "tmdl":
         plan.notes.append(
-            "Le nettoyage n'est disponible que pour les modèles au format TMDL. Dans Power BI Desktop : "
-            "Fichier > Options > Fonctionnalités en préversion > « Stocker le modèle sémantique au format TMDL », "
-            "puis réenregistrer le projet."
+            "L'optimisation n'est possible que sur un projet PBIP au format TMDL, ou sur un .pbix ouvert dans "
+            "Power BI Desktop. Pour un .pbit, .vpax ou model.bim : ouvre le rapport dans Power BI Desktop puis "
+            "Fichier > Enregistrer sous > Projet Power BI (.pbip), avec l'option de préversion « Stocker le modèle "
+            "sémantique au format TMDL » activée."
         )
         return plan
 
@@ -121,6 +139,10 @@ def build_plan(result: AnalysisResult, delete: list[str], hide: Optional[list[st
         if node.kind not in DELETABLE:
             blocked[nid] = f"type '{node.kind}' non supprimable"
             continue
+        if live and (node.kind != g.MEASURE or node.attrs.get("origin") == "report"):
+            blocked[nid] = ("avec un .pbix ouvert, Power BI Desktop n'autorise les outils externes qu'à supprimer "
+                            "des mesures du modèle : masque cet objet ou enregistre en PBIP pour le supprimer")
+            continue
         if used(nid):
             blocked[nid] = "objet utilisé"
             continue
@@ -138,6 +160,8 @@ def build_plan(result: AnalysisResult, delete: list[str], hide: Optional[list[st
             dn = graph.nodes[d]
             if dn.kind in g.REPORT_KINDS or used(d):
                 problems.append(label_of(result, d))
+            elif dn.kind in DELETABLE and live and dn.kind != g.MEASURE:
+                problems.append(f"{label_of(result, d)} (suppression non autorisée en direct)")
             elif dn.kind in DELETABLE:
                 cascade.append(d)
             elif dn.kind == g.CALC_ITEM:
@@ -175,6 +199,13 @@ def build_plan(result: AnalysisResult, delete: list[str], hide: Optional[list[st
     order = {g.TABLE: 0, g.RELATIONSHIP: 1, g.HIERARCHY: 2, g.MEASURE: 3, g.COLUMN: 4, g.EXPRESSION: 5, g.FUNCTION: 6}
     plan.actions = sorted(planned.values(), key=lambda a: (a.action, order.get(a.kind, 9), a.label.lower()))
     plan.blocked = [{"object_id": k, "label": label_of(result, k), "reason": v} for k, v in blocked.items()]
+    if live:
+        if plan.actions:
+            plan.notes.append(
+                "Les changements sont appliqués au modèle ouvert dans Power BI Desktop. Vérifie le résultat, puis "
+                "Fichier > Enregistrer pour les garder, ou ferme sans enregistrer pour tout annuler."
+            )
+        return plan
     if any(a.kind == g.COLUMN and a.action == "delete" for a in plan.actions):
         plan.notes.append(
             "Les colonnes importées supprimées sont aussi retirées de la requête Power Query de leur table "

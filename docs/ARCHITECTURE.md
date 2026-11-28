@@ -16,7 +16,7 @@ Le périmètre initial (analyse → export → nettoyage) est le bon. Voici ce q
 | **TMDL vs model.bim** | Un `.SemanticModel` peut être en TMDL (`definition/`) ou en TMSL JSON (`model.bim`). | Deux loaders vers le **même** modèle interne. |
 | **Rapports « thin »** (`byConnection`) | Le rapport ne contient pas le modèle. Il peut contenir des **mesures de rapport** (`reportExtensions.json`). | Les mesures de rapport deviennent des nœuds du graphe. On avertit si le modèle manque. |
 | **Un modèle, plusieurs rapports** | Un objet inutilisé dans *ce* rapport peut servir à un autre rapport, à Analyze in Excel, à un rapport paginé ou à un modèle composite. | `--report` permet d'agréger N rapports. Le nettoyage devra afficher cet avertissement et offrir une liste « à conserver » (`--keep`). |
-| **.pbix** | `DataModel` est une sauvegarde VertiPaq compressée en XPress9 : elle n'est **pas lisible hors ligne** en Python. `Report/Layout` est du JSON legacy en UTF‑16. | `.pbix` : analyse du rapport seul, avec un message guidant vers « Enregistrer sous PBIP ». `.pbit` : analyse complète (`DataModelSchema` = TMSL). Passerelle *live* prévue : Power BI Desktop ouvert → instance AS locale (port dans `msmdsrv.port.txt`) → TOM/ADOMD via `pythonnet` (Windows). |
+| **.pbix** | `DataModel` est une sauvegarde VertiPaq compressée en XPress9 : elle n'est **pas lisible hors ligne** en Python. `Report/Layout` est du JSON legacy en UTF‑16. | `.pbix` : analyse du rapport seul, avec un message guidant vers « Enregistrer sous PBIP ». `.pbit` : analyse complète (`DataModelSchema` = TMSL). Depuis la v0.3 : **.pbix ouvert dans Power BI Desktop** → instance AS locale (port dans `msmdsrv.port.txt`) → TOM/ADOMD chargés par Windows PowerShell (voir § 6). `.vpax` : `Model.bim` + tailles. |
 | **Encodages** | BOM UTF‑8, UTF‑16 (Layout, DataModelSchema), indentation TMDL par tabulations. | Gérés (4 espaces tolérés comme un niveau). |
 
 ### 1.2 Objets du modèle qui créent des dépendances cachées
@@ -64,7 +64,7 @@ Pourquoi pas .NET (qui aurait TOM et le `TmdlSerializer` officiel) ?
 
 - PBIP/TMDL est du **texte** : on n'a pas besoin du moteur pour analyser, et Python rend le parsing, l'export Excel/HTML et l'UI web bien plus rapides à écrire.
 - Pour le nettoyage, on fait des **éditions chirurgicales** du TMDL (chaque objet garde fichier + lignes). Elles préservent commentaires, ordre et *diff* Git, ce qu'une resérialisation TOM ne garantit pas.
-- Le seul besoin .NET réel (un `.pbix` via l'instance locale) passe par `pythonnet`, en option.
+- Le seul besoin .NET réel (un `.pbix` via l'instance locale) passe par **Windows PowerShell** et les DLL TOM signées Microsoft livrées avec Power BI Desktop : aucun exécutable ni dépendance native à installer (compatible Device Guard, sauf PowerShell en mode ConstrainedLanguage).
 
 ### 2.2 Couches
 
@@ -185,3 +185,19 @@ pbix-cleaner/
 2. **Plan (dry-run)** : on sélectionne des `Finding` ayant `cleanup_action=delete|hide`. Pour chaque objet, on calcule `transitive_dependents` et on **refuse** toute suppression dont l'impact touche un objet utilisé. On ajoute les effets de bord : les perspectives, les traductions (cultures), les `sortByColumn`, les niveaux de hiérarchie, les relations et le `ref table` de `model.tmdl`.
 3. **Exécution** : on supprime les blocs TMDL par `SourceSpan` (de bas en haut dans chaque fichier), on édite les fichiers PBIR concernés, et on ne resérialise jamais l'ensemble.
 4. **Validation** : on relance `analyze()` sur le résultat. On exige **0 nouveau `BROKEN_REFERENCE`**, un TMDL re-parsable et des relations cohérentes, puis on produit un bilan avant / après (compteurs, score, liste des objets supprimés).
+
+
+## 6. Fichiers .pbix ouverts dans Power BI Desktop (v0.3 : `loaders/live.py`)
+
+Même principe que Measure Killer ou DAX Studio : Power BI Desktop héberge un moteur Analysis Services local (`msmdsrv.exe`) sur un port aléatoire.
+
+1. **Découverte** : requête CIM `Win32_Process` (msmdsrv + processus parent PBIDesktop, ligne de commande → dossier `-s` → `msmdsrv.port.txt` en UTF‑16, chemin du .pbix, titre de fenêtre). Complément sans PowerShell : parcours de `%LOCALAPPDATA%\Microsoft\Power BI Desktop\AnalysisServicesWorkspaces` (et variante Store) + test du port.
+2. **Lecture** : script PowerShell (`-EncodedCommand`) qui charge `Microsoft.AnalysisServices.Tabular.dll` depuis le dossier de Power BI Desktop (ou DAX Studio / Tabular Editor / GAC), puis `JsonSerializer.SerializeDatabase` → TMSL → `load_bim_dict(source_format="live")`. Les tailles viennent de `DISCOVER_STORAGE_TABLE_COLUMNS` + `_SEGMENTS` (ADOMD) : dictionnaire + données, hors hiérarchies/relations (approximation). Le rapport vient du `Report/Layout` du .pbix. Résultat mis en cache par port pendant la session (invalidé à chaque analyse et après écriture).
+3. **Optimisation** : limitée aux opérations autorisées aux outils externes : supprimer des **mesures** du modèle, **masquer** tables, colonnes, mesures. Dry-run = application des opérations sur une copie du TMSL en mémoire puis ré-analyse et `validate()`. Exécution = copie de sécurité du .pbix (dernière version enregistrée), envoi TOM `SaveChanges()`, relecture et validation. Annulation = fermer Power BI Desktop sans enregistrer.
+4. **Mode ConstrainedLanguage** (WDAC/Device Guard) : `Add-Type` est interdit → message explicite et alternatives (.pbip, .pbit, .vpax). Entrées acceptées : chemin du .pbix (instance retrouvée par chemin ou par nom), ou `localhost:<port>` (+ `--report fichier.pbix`).
+
+## 7. Exports (v0.3 : `export/`)
+
+- **HTML interactif** autonome (`report_template.html` + données JSON intégrées) : synthèse avec jauge et pénalités, inutilisés, objets (recherche, filtres, tri, détail « pourquoi »), tables, constats, visuels par page ; thème clair/sombre ; impression PDF.
+- **Excel** écrit avec la bibliothèque standard (`export/xlsx.py`, OOXML minimal) : Synthèse, Inutilisés (action proposée), Objets, Mesures (DAX, dépendances), Constats, Visuels, Dépendances ; en-têtes figés, filtres, mise en couleur.
+- CLI : `pbicleaner analyze X --html audit.html --xlsx audit.xlsx` ; UI : menu « Exporter ».

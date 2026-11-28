@@ -2,7 +2,7 @@
 
 Outil local d'audit (puis d'export et de nettoyage) de projets Power BI, inspiré de Measure Killer. La priorité va aux projets **PBIP / TMDL**.
 
-> Statut : **v0.2** = analyse des dépendances + **application visuelle** + **optimisation sécurisée** (sauvegarde, aperçu sans écriture, vérification et restauration automatique). L'export HTML/Excel arrive ensuite (voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+> Statut : **v0.3** = analyse des dépendances, **application visuelle**, **optimisation sécurisée** (sauvegarde, aperçu sans écriture, vérification et restauration automatique), **.pbix ouverts dans Power BI Desktop** et **exports HTML / Excel** (voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 
 ## Application visuelle (recommandé)
 
@@ -19,6 +19,28 @@ Avant toute écriture, une sauvegarde est créée dans `_pbicleaner_backups`. Si
 
 L'application n'utilise que la bibliothèque standard de Python (aucun exécutable tiers), ce qui la rend compatible avec les postes verrouillés (Device Guard). Si la commande `pbicleaner` est bloquée, utilise `python -m pbicleaner`.
 
+## Fichiers .pbix (comme Measure Killer)
+
+Le modèle stocké dans un .pbix est compressé et illisible hors ligne. pbicleaner le lit donc **dans Power BI Desktop ouvert** :
+
+1. ouvre le .pbix dans Power BI Desktop ;
+2. dans pbicleaner, clique dessus dans « Ouverts dans Power BI Desktop » (ou choisis le fichier .pbix) ;
+3. l'analyse est complète : mesures, colonnes, relations, RLS, **tailles mémoire**, visuels.
+
+Optimisation d'un .pbix ouvert : Power BI Desktop n'autorise les outils externes qu'à **supprimer des mesures** et **masquer** tables et colonnes. Une simulation en mémoire est faite d'abord, puis les changements sont envoyés à Power BI Desktop : **Fichier › Enregistrer** pour les garder, ou ferme sans enregistrer pour tout annuler. Pour supprimer aussi colonnes et tables, enregistre le rapport en .pbip.
+
+Limite : la lecture passe par Windows PowerShell. Si PowerShell est en mode restreint (« ConstrainedLanguage », fréquent avec Device Guard), l'application l'indique ; utilise alors un .pbip, un .pbit (Fichier › Exporter › Modèle Power BI) ou un .vpax (DAX Studio / Bravo).
+
+En ligne de commande : `python -m pbicleaner desktop` liste les fichiers ouverts, puis `python -m pbicleaner analyze "C:\BI\Ventes.pbix"`.
+
+## Exports
+
+Depuis l'application : menu **Exporter** → rapport **HTML interactif** (fichier autonome à partager, imprimable en PDF), classeur **Excel** (Synthèse, Inutilisés, Objets, Mesures, Constats, Visuels, Dépendances) ou JSON.
+
+```bash
+python -m pbicleaner analyze Ventes.pbip --html audit.html --xlsx audit.xlsx
+```
+
 ## Installation
 
 ```bash
@@ -31,7 +53,7 @@ Le cœur n'a **aucune dépendance** (Python ≥ 3.10).
 ## Utilisation
 
 ```bash
-# un .pbip, un dossier de projet, un *.SemanticModel, un *.Report, un .pbit ou un .pbix
+# un .pbip, un dossier de projet, un *.SemanticModel, un *.Report, un .pbit, un .vpax ou un .pbix
 pbicleaner analyze "C:\BI\Ventes\Ventes.pbip" --all --json analyse.json
 
 # agréger plusieurs rapports branchés sur le même modèle

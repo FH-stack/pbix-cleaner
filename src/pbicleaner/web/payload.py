@@ -74,6 +74,7 @@ def build_payload(result: AnalysisResult, path: str) -> dict:
             "origin": n.attrs.get("origin"),
             "data_type": n.attrs.get("data_type"),
             "display_folder": n.attrs.get("display_folder"),
+            "size": n.attrs.get("size"),
             "dependents": sorted({e.source for e in graph.in_edges(nid) if e.kind != g.E_MEMBER_OF}),
             "dependencies": sorted({e.target for e in graph.out_edges(nid) if e.kind != g.E_MEMBER_OF}),
             "why": [
@@ -114,7 +115,8 @@ def build_payload(result: AnalysisResult, path: str) -> dict:
         "labels": labels,
         "kinds": KIND_FR,
         "default_selection": default_selection(result),
-        "cleanup_supported": bool(result.project.model and result.project.model.source_format == "tmdl"),
+        "cleanup_supported": bool(result.project.model and result.project.model.source_format in ("tmdl", "live")),
+        "cleanup_mode": result.project.model.source_format if result.project.model else None,
     }
 
 

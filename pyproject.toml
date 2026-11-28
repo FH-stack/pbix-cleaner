@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pbicleaner"
-version = "0.2.0"
+version = "0.3.0"
 description = "Local audit, export and cleanup toolkit for Power BI projects (PBIP/TMDL)"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -23,7 +23,7 @@ pbicleaner = "pbicleaner.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-pbicleaner = ["web/static/*"]
+pbicleaner = ["web/static/*", "export/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

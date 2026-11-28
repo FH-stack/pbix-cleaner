@@ -6,8 +6,11 @@ Supported inputs
   * a ``*.Report`` folder (PBIR or legacy ``report.json``); its
     ``definition.pbir`` ``byPath`` reference is followed to find the model
   * ``.pbit``: Report/Layout + DataModelSchema (full offline analysis)
-  * ``.pbix``: report layout only (the model is an XPress9-compressed
-    VertiPaq backup, not readable offline -> see docs/ARCHITECTURE.md)
+  * ``.pbix``: report layout + model read from Power BI Desktop when the file
+    is open there (see ``live.py``); otherwise report only (the stored model is
+    an XPress9-compressed VertiPaq backup, not readable offline)
+  * ``localhost:<port>``: model of an open Power BI Desktop instance
+  * ``.vpax`` (DAX Studio / Bravo / Tabular Editor export): model + sizes
 """
 from __future__ import annotations
 
@@ -31,6 +34,14 @@ class Project:
     model: Optional[SemanticModel] = None
     reports: list[Report] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    live: Optional[dict] = None  # {port, pbix, exe_dir, bim} when read from Power BI Desktop
+
+
+LIVE_PREFIXES = ("localhost:", "pbidesktop:")
+
+
+def is_live_path(path) -> bool:
+    return str(path).strip().lower().startswith(LIVE_PREFIXES)
 
 
 def load_semantic_model_dir(sm_dir: Path) -> SemanticModel:
@@ -54,6 +65,8 @@ def _is_model_dir(p: Path) -> bool:
 
 
 def load_project(path: Path | str, extra_reports: Optional[list[Path | str]] = None) -> Project:
+    if is_live_path(path):
+        return _load_live_input(str(path).strip(), extra_reports)
     path = Path(path).resolve()
     proj = Project(source=str(path))
     report_dirs: list[Path] = []
@@ -61,6 +74,10 @@ def load_project(path: Path | str, extra_reports: Optional[list[Path | str]] = N
 
     if path.is_file() and path.suffix.lower() in (".pbix", ".pbit"):
         _load_pbix(path, proj)
+    elif path.is_file() and path.suffix.lower() == ".vpax":
+        from .vpax import load_vpax
+
+        proj.model = load_vpax(path)
     elif path.is_file() and path.suffix.lower() == ".pbip":
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         for art in data.get("artifacts", []):
@@ -83,7 +100,11 @@ def load_project(path: Path | str, extra_reports: Optional[list[Path | str]] = N
     else:
         raise FileNotFoundError(f"unsupported input: {path}")
 
-    report_dirs += [Path(p).resolve() for p in (extra_reports or [])]
+    for p in extra_reports or []:
+        if Path(p).suffix.lower() in (".pbix", ".pbit"):
+            _load_pbix_report(Path(p).resolve(), proj)
+        else:
+            report_dirs.append(Path(p).resolve())
     for rd in report_dirs:
         rep = load_report_dir(rd)
         proj.reports.append(rep)
@@ -109,25 +130,91 @@ def load_project(path: Path | str, extra_reports: Optional[list[Path | str]] = N
     return proj
 
 
-def _load_pbix(path: Path, proj: Project) -> None:
+def _load_pbix_report(path: Path, proj: Project) -> None:
     with zipfile.ZipFile(path) as z:
         names = set(z.namelist())
         if "Report/Layout" in names:
-            data = json.loads(z.read("Report/Layout").decode("utf-16-le").lstrip("﻿"))
+            data = json.loads(z.read("Report/Layout").decode("utf-16-le").lstrip("\ufeff"))
             proj.reports.append(load_legacy_layout(data, path.stem, str(path)))
         elif any(n.startswith("Report/definition/") for n in names):
             tmp = Path(tempfile.mkdtemp(prefix="pbicleaner_"))
             for n in names:
                 if n.startswith("Report/"):
                     z.extract(n, tmp)
-            proj.reports.append(load_pbir(tmp / "Report"))
-        if "DataModelSchema" in names:
-            schema = json.loads(z.read("DataModelSchema").decode("utf-16-le").lstrip("﻿"))
-            proj.model = load_bim_dict(schema, source_format="pbit")
-            proj.model.name = path.stem
-        elif "DataModel" in names:
-            proj.warnings.append(
-                "le modèle d'un .pbix (DataModel) est une sauvegarde VertiPaq compressée, illisible "
-                "hors ligne. Enregistrer le fichier au format PBIP dans Power BI Desktop "
-                "(recommandé) pour une analyse complète."
-            )
+            rep = load_pbir(tmp / "Report")
+            rep.name = path.stem
+            proj.reports.append(rep)
+
+
+def _load_pbix(path: Path, proj: Project) -> None:
+    _load_pbix_report(path, proj)
+    with zipfile.ZipFile(path) as z:
+        names = set(z.namelist())
+        schema = z.read("DataModelSchema") if "DataModelSchema" in names else None
+        has_datamodel = "DataModel" in names
+    if schema is not None:
+        proj.model = load_bim_dict(json.loads(schema.decode("utf-16-le").lstrip("\ufeff")), source_format="pbit")
+        proj.model.name = path.stem
+        return
+    if not has_datamodel:
+        return
+    from . import live
+
+    if live.IS_WINDOWS:
+        inst = live.find_instance_for(path)
+        if inst:
+            _attach_live(proj, inst, pbix=path)
+            return
+        proj.warnings.append(
+            f"« {path.name} » n'est pas ouvert dans Power BI Desktop : seul le rapport a été analysé. "
+            "Ouvre-le dans Power BI Desktop puis relance l'analyse pour lire aussi le modèle "
+            "(mesures, colonnes, relations, RLS), comme Measure Killer."
+        )
+    else:
+        proj.warnings.append(
+            "le modèle d'un .pbix est compressé (VertiPaq) et ne peut être lu que depuis Power BI Desktop "
+            "ouvert, sous Windows. Seul le rapport a été analysé."
+        )
+
+
+def _attach_live(proj: Project, inst: dict, pbix: Optional[Path] = None) -> None:
+    from . import live
+
+    try:
+        bim, sizes = live.fetch_model(inst["port"], inst.get("exe_dir"))
+    except live.LiveError as exc:
+        proj.warnings.append(str(exc))
+        return
+    proj.model = load_bim_dict(bim, source_format="live")
+    proj.model.name = (pbix.stem if pbix else inst.get("name")) or proj.model.name
+    proj.model.sizes = sizes
+    proj.live = {"port": inst["port"], "pbix": str(pbix) if pbix else inst.get("pbix"),
+                 "exe_dir": inst.get("exe_dir"), "name": proj.model.name, "bim": bim}
+
+
+def _load_live_input(spec: str, extra_reports: Optional[list] = None) -> Project:
+    from . import live
+
+    port = int(spec.split(":", 1)[1].strip().strip("/"))
+    inst = next((i for i in live.discover().get("instances", []) if i["port"] == port), None) \
+        or {"port": port, "name": f"Power BI Desktop ({port})", "pbix": None, "exe_dir": None}
+    proj = Project(source=spec)
+    pbix = Path(inst["pbix"]) if inst.get("pbix") else None
+    extra = [Path(p) for p in (extra_reports or [])]
+    if pbix and pbix.exists() and not any(p.suffix.lower() == ".pbix" for p in extra):
+        _load_pbix_report(pbix, proj)
+    for p in extra:
+        if p.suffix.lower() in (".pbix", ".pbit"):
+            _load_pbix_report(p.resolve(), proj)
+            pbix = pbix or p.resolve()
+        else:
+            proj.reports.append(load_report_dir(p.resolve()))
+    _attach_live(proj, inst, pbix)
+    if proj.model is None:
+        raise RuntimeError(proj.warnings[-1] if proj.warnings else "lecture du modèle impossible")
+    if not proj.reports:
+        proj.warnings.append(
+            "fichier .pbix du rapport inconnu : choisis-le pour que l'usage dans les visuels soit pris en "
+            "compte. Sans lui, tous les objets paraissent inutilisés."
+        )
+    return proj

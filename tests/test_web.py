@@ -29,6 +29,14 @@ def test_server_endpoints(sales_demo, tmp_path, monkeypatch):
                                      headers={"Content-Type": "application/json"})
         data = json.loads(urllib.request.urlopen(req).read())
         assert data["summary"]["model"] == "SalesDemo"
+        state = json.loads(urllib.request.urlopen(base + "/api/state").read())
+        assert state["recent"][0]["score"] == data["summary"]["health"]["score"]
+        for fmt, magic in (("xlsx", b"PK"), ("html", b"<!doctype")):
+            req = urllib.request.Request(base + "/api/export", data=json.dumps({"path": str(sales_demo), "format": fmt}).encode(),
+                                         headers={"Content-Type": "application/json"})
+            r = urllib.request.urlopen(req)
+            assert r.read().startswith(magic)
+            assert "attachment" in r.headers["Content-Disposition"]
         # cross-origin POST is refused
         req = urllib.request.Request(base + "/api/analyze", data=b"{}", headers={"Origin": "http://evil.example"})
         try:

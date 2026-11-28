@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root{--bg:#f5f6fa;--surface:#fff;--surface-2:#f0f2f7;--border:#e3e6ee;--text:#1c2033;--muted:#6b7189;--primary:#5b4fe0;--primary-2:#efedff;
+--ok:#14945d;--ok-bg:#e5f6ee;--warn:#b26a00;--warn-bg:#fff3dc;--err:#d03a3a;--err-bg:#fde8e8;--info:#2f6fd6;--info-bg:#e6efff;
+--shadow:0 1px 2px rgba(20,24,40,.06),0 4px 16px rgba(20,24,40,.06);--mono:ui-monospace,"Cascadia Code",Consolas,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12141c;--surface:#1a1d28;--surface-2:#222636;--border:#2c3144;--text:#e8eaf3;--muted:#9aa0b8;--primary:#8a7fff;--primary-2:#2a2752;--ok:#3ccf8e;--ok-bg:#163327;--warn:#f0b350;--warn-bg:#3a2e14;--err:#ff6b6b;--err-bg:#3d1c1f;--info:#6ea5ff;--info-bg:#1a2944;--shadow:0 1px 2px rgba(0,0,0,.3)}}
+:root[data-theme="dark"]{--bg:#12141c;--surface:#1a1d28;--surface-2:#222636;--border:#2c3144;--text:#e8eaf3;--muted:#9aa0b8;--primary:#8a7fff;--primary-2:#2a2752;--ok:#3ccf8e;--ok-bg:#163327;--warn:#f0b350;--warn-bg:#3a2e14;--err:#ff6b6b;--err-bg:#3d1c1f;--info:#6ea5ff;--info-bg:#1a2944;--shadow:0 1px 2px rgba(0,0,0,.3)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+header{background:var(--surface);border-bottom:1px solid var(--border);padding:22px 28px 0}
+.wrap{max-width:1280px;margin:0 auto}
+.top{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--primary),#c04fe0);display:grid;place-items:center;color:#fff;font-weight:800}
+h1{font-size:22px;margin:0;letter-spacing:-.02em}h2{font-size:17px;margin:0 0 12px}h3{font-size:14px;margin:16px 0 6px}
+.muted{color:var(--muted)}.mono{font-family:var(--mono);font-size:12.5px}.spacer{flex:1}
+.btn{border:1px solid var(--border);background:var(--surface);padding:7px 13px;border-radius:10px;cursor:pointer;font:inherit;font-weight:600;color:inherit}
+.btn:hover{border-color:var(--primary)}
+nav{display:flex;gap:4px;margin-top:18px;overflow-x:auto}
+nav button{border:0;background:none;padding:10px 14px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+nav button.on{color:var(--primary);border-color:var(--primary)}
+nav .n{font-size:12px;background:var(--surface-2);border-radius:20px;padding:0 7px;margin-left:4px}
+main{padding:24px 28px 60px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:18px}
+.grid{display:grid;gap:16px}.g4{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}.g2{grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
+.kpi .l{color:var(--muted);font-size:13px;font-weight:600}.kpi .v{font-size:26px;font-weight:700}.kpi .v small{font-size:14px;color:var(--muted)}
+.bar{height:8px;background:var(--surface-2);border-radius:6px;overflow:hidden;margin-top:8px;display:flex}.bar span{display:block;height:100%}
+.health{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+.badge{display:inline-flex;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600;background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.ok{background:var(--ok-bg);color:var(--ok)}.warn{background:var(--warn-bg);color:var(--warn)}.err{background:var(--err-bg);color:var(--err)}.info{background:var(--info-bg);color:var(--info)}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.input{padding:8px 11px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:inherit;font:inherit}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);cursor:pointer;user-select:none;background:var(--surface)}
+th.s:after{content:" ▾"}th.s.asc:after{content:" ▴"}
+td{padding:9px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+tr.r{cursor:pointer}tr.r:hover td{background:var(--surface-2)}
+tr.d td{background:var(--surface-2)}
+.tbl{padding:0;overflow:auto}
+pre{background:var(--bg);padding:10px;border-radius:8px;white-space:pre-wrap;font-family:var(--mono);font-size:12.5px;margin:4px 0}
+.chain{margin:0;padding-left:18px}
+.finding{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border)}
+.fi{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-weight:800;flex-shrink:0}
+.page{margin-bottom:14px}
+.vis{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;padding:12px}
+.vc{border:1px solid var(--border);border-radius:10px;padding:10px}.vc.broken{border-color:var(--err)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+section{display:none}section.on{display:block}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:20px}
+@media print{nav,.toolbar,.btn{display:none!important}section{display:block!important;break-before:page}body{background:#fff}.card{box-shadow:none}}
+@media (max-width:700px){header,main{padding-left:16px;padding-right:16px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <div class="logo">pb</div>
+    <div><h1 id="title"></h1><div class="muted" id="meta"></div></div>
+    <div class="spacer"></div>
+    <button class="btn" onclick="window.print()">Imprimer / PDF</button>
+    <button class="btn" id="theme">☾</button>
+  </div>
+  <nav id="nav"></nav>
+</div></header>
+<main><div class="wrap" id="main"></div></main>
+<footer>Rapport généré par pbicleaner – fichier autonome, aucune donnée n'est envoyée sur Internet.</footer>
+<script id="data" type="application/json">__PBICLEANER_DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const S = D.summary, H = S.health, L = D.labels;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lab = id => esc(L[id] || id);
+const SEV = {error:['Erreur','err','!'], warning:['Avertissement','warn','▲'], info:['Info','info','i']};
+const CAT = {unused:'Inutilisé',broken:'Référence cassée',performance:'Performance',modeling:'Modélisation',dax:'DAX',security:'Sécurité'};
+const USED = {report:'rapport',rls:'RLS',model:'modèle',keep:'conservé'};
+const PLUR = {table:'Tables',column:'Colonnes',measure:'Mesures',hierarchy:'Hiérarchies',relationship:'Relations',expression:'Requêtes Power Query',function:'Fonctions DAX'};
+const KORD = ['table','column','measure','hierarchy','relationship','expression','function'];
+const unused = D.objects.filter(o => !o.used);
+const fmtSize = b => { if(!b) return ''; const u=['o','Ko','Mo','Go']; let i=0; while(b>=1024&&i<3){b/=1024;i++} return (i?b.toFixed(1):b)+' '+u[i]; };
+
+document.getElementById('title').textContent = document.title;
+document.getElementById('meta').textContent = `${D.path} · généré le ${D.generated} · pbicleaner ${D.version}`;
+
+const TABS = [
+  ['sum','Synthèse',null], ['unused','Inutilisés',unused.length], ['obj','Objets',D.objects.length],
+  ['tables','Tables',S.objects.table.total], ['find','Constats',D.findings.length], ['vis','Visuels',D.visuals.length],
+];
+const nav = document.getElementById('nav'), main = document.getElementById('main');
+nav.innerHTML = TABS.map(([k,t,n]) => `<button data-k="${k}">${t}${n!=null?`<span class="n">${n}</span>`:''}</button>`).join('');
+main.innerHTML = TABS.map(([k]) => `<section id="s-${k}"></section>`).join('');
+nav.onclick = e => { const b = e.target.closest('button'); if (b) show(b.dataset.k); };
+function show(k){ nav.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.k===k)); main.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='s-'+k)); location.hash=k; }
+
+// theme
+const th = document.getElementById('theme');
+th.onclick = () => { const dark = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()==='#12141c'; document.documentElement.dataset.theme = dark?'light':'dark'; };
+
+// ---- Synthèse --------------------------------------------------------------
+function gauge(score){
+  const c = score>=75?'var(--ok)':score>=50?'var(--warn)':'var(--err)', r=60, L2=2*Math.PI*r;
+  return `<svg width="150" height="150" viewBox="0 0 150 150"><circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="14"/>
+  <circle cx="75" cy="75" r="${r}" fill="none" stroke="${c}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${L2*score/100} ${L2}" transform="rotate(-90 75 75)"/>
+  <text x="75" y="80" text-anchor="middle" font-size="32" font-weight="800" fill="var(--text)">${Math.round(score)}</text>
+  <text x="75" y="102" text-anchor="middle" font-size="13" fill="var(--muted)">note ${H.grade}</text></svg>`;
+}
+(function(){
+  const P = H.penalties, f = S.findings;
+  const kp = KORD.filter(k => S.objects[k] && S.objects[k].total).map(k => {
+    const v = S.objects[k], pct = Math.round(100*v.unused/v.total);
+    return `<div class="card kpi"><div class="l">${esc(PLUR[k]||k)}</div><div class="v">${v.total} <small>${v.unused} inutilisé(s)</small></div>
+    <div class="bar"><span style="width:${100-pct}%;background:var(--ok)"></span><span style="width:${pct}%;background:var(--warn)"></span></div></div>`;
+  }).join('');
+  const reps = S.reports.map(r => `<li>${esc(r.name)} <span class="muted">(${esc(r.format)}) : ${r.pages} pages, ${r.visuals} visuels, ${r.bookmarks} signets${r.thin?' — connecté en direct':''}</span></li>`).join('');
+  const top = D.findings.filter(x=>x.severity!=='info').slice(0,6).map(findingRow).join('') || '<div class="empty">Aucun problème majeur.</div>';
+  const pot = KORD.filter(k=>S.objects[k]&&S.objects[k].unused).map(k=>`<li><b>${S.objects[k].unused}</b> ${esc((D.kinds[k]||k).toLowerCase())}(s)</li>`).join('');
+  document.getElementById('s-sum').innerHTML = `
+  <div class="grid g2" style="margin-bottom:16px">
+    <div class="card"><h2>Score de santé</h2><div class="health">${gauge(H.score)}
+      <div><div>Pénalités appliquées sur 100 :</div><ul style="margin:6px 0;padding-left:18px">
+        <li>objets inutilisés : −${P.unused} <span class="muted">(${Math.round(H.unused_ratio*1000)/10} % des mesures et colonnes)</span></li>
+        <li>erreurs : −${P.errors} <span class="muted">(${f.error} × 6)</span></li>
+        <li>avertissements : −${P.warnings}</li><li>infos : −${P.infos}</li></ul></div></div></div>
+    <div class="card"><h2>Projet</h2><div>Modèle : <b>${esc(S.model||'—')}</b> <span class="muted">(${esc(S.model_format||'aucun')})</span></div>
+      <ul style="padding-left:18px">${reps||'<li class="muted">aucun rapport</li>'}</ul>
+      <div><span class="badge err">${f.error} erreur(s)</span> <span class="badge warn">${f.warning} avertissement(s)</span> <span class="badge info">${f.info} info(s)</span></div>
+      ${pot?`<h3>Gain potentiel</h3><ul style="margin:0;padding-left:18px">${pot}</ul>`:''}
+      ${S.warnings.length?`<h3>Remarques</h3>${S.warnings.map(w=>`<div class="badge warn" style="white-space:normal;margin:2px 0">${esc(w)}</div>`).join('')}`:''}
+    </div>
+  </div>
+  <div class="grid g4" style="margin-bottom:16px">${kp}</div>
+  <div class="legend"><span><i style="background:var(--ok)"></i>utilisés</span><span><i style="background:var(--warn)"></i>inutilisés</span></div>
+  <h2 style="margin-top:22px">Principaux constats</h2><div class="card" style="padding:0">${top}</div>`;
+})();
+
+// ---- generic sortable table -----------------------------------------------
+function table(el, cols, rows, detail){
+  let sort = null, asc = true, open = null;
+  function draw(){
+    let rs = rows.slice();
+    if (sort!=null) rs.sort((a,b)=>{ const x=cols[sort].v(a), y=cols[sort].v(b); return (x>y?1:x<y?-1:0)*(asc?1:-1); });
+    el.innerHTML = `<div class="card tbl"><table><thead><tr>${cols.map((c,i)=>`<th data-i="${i}" class="${sort===i?'s'+(asc?' asc':''):''}">${c.t}</th>`).join('')}</tr></thead><tbody>${
+      rs.length ? rs.map((r,i)=>`<tr class="${detail?'r':''}" data-i="${rows.indexOf(r)}">${cols.map(c=>`<td>${c.h?c.h(r):esc(c.v(r))}</td>`).join('')}</tr>${open===rows.indexOf(r)&&detail?`<tr class="d"><td colspan="${cols.length}">${detail(r)}</td></tr>`:''}`).join('')
+      : `<tr><td colspan="${cols.length}" class="empty">Aucun élément</td></tr>`}</tbody></table></div>`;
+    el.querySelectorAll('th').forEach(t=>t.onclick=()=>{const i=+t.dataset.i; if(sort===i) asc=!asc; else {sort=i;asc=true} draw();});
+    if (detail) el.querySelectorAll('tr.r').forEach(t=>t.onclick=()=>{const i=+t.dataset.i; open = open===i?null:i; draw();});
+  }
+  draw();
+  return { set(r){ rows=r; open=null; draw(); } };
+}
+const statusBadge = o => o.used ? `<span class="badge ok">utilisé</span>` : `<span class="badge warn">inutilisé</span>`;
+function objDetail(o){
+  const why = o.why.length ? `<h3>Pourquoi il est conservé</h3><ol class="chain">${o.why.map(w=>`<li>${esc(w.source_label)} <span class="muted">—${esc(w.kind)}→</span> ${esc(w.target_label)}</li>`).join('')}</ol>` : (o.used?'':'<h3>Aucun usage trouvé</h3><div class="muted">Ni visuel, filtre, signet, mesure utilisée, rôle RLS ni relation nécessaire ne l\'utilise.</div>');
+  const deps = o.dependencies.length ? `<h3>Utilise</h3><div class="chips">${o.dependencies.map(d=>`<span class="badge">${lab(d)}</span>`).join('')}</div>` : '';
+  const dpt = o.dependents.length ? `<h3>Utilisé par</h3><div class="chips">${o.dependents.map(d=>`<span class="badge">${lab(d)}</span>`).join('')}</div>` : '';
+  const ex = o.expression ? `<h3>Expression</h3><pre>${esc(o.expression)}</pre>` : '';
+  return why + dpt + deps + ex;
+}
+
+// ---- Inutilisés & Objets ------------------------------------------------------
+function objSection(id, base, intro){
+  const sec = document.getElementById('s-'+id);
+  const kinds = [...new Set(base.map(o=>o.kind))];
+  sec.innerHTML = `${intro||''}<div class="toolbar"><input class="input" placeholder="Rechercher…" style="min-width:240px">
+   <select class="input"><option value="">Tous les types</option>${kinds.map(k=>`<option value="${k}">${esc(D.kinds[k]||k)}</option>`).join('')}</select>
+   ${id==='obj'?'<select class="input"><option value="">Tous</option><option value="u">Utilisés</option><option value="n">Inutilisés</option></select>':''}
+   <span class="muted cnt"></span></div><div class="t"></div>`;
+  const [q, k, st] = sec.querySelectorAll('input,select');
+  const cols = [
+    {t:'Type', v:o=>o.kind_label},
+    {t:'Table', v:o=>o.table||''},
+    {t:'Nom', v:o=>o.name, h:o=>`<b>${esc(o.name)}</b>${o.hidden?' <span class="badge">masqué</span>':''}${o.calculated?' <span class="badge">calculé</span>':''}`},
+    {t:'Statut', v:o=>o.used?1:0, h:statusBadge},
+    {t:'Utilisé par', v:o=>o.used_by.join(','), h:o=>esc(o.used_by.map(u=>USED[u]||u).join(', '))},
+    {t:'Dépendants', v:o=>o.dependents.length},
+    {t:'Taille', v:o=>o.size||0, h:o=>fmtSize(o.size)},
+    {t:'Constats', v:o=>o.findings.length, h:o=>o.findings.map(f=>`<span class="badge">${esc(f)}</span>`).join(' ')},
+  ];
+  if (!base.some(o=>o.size)) cols.splice(6,1);
+  const t = table(sec.querySelector('.t'), cols, base, objDetail);
+  const apply = () => {
+    const s = q.value.toLowerCase();
+    const r = base.filter(o => (!k.value||o.kind===k.value) && (!st||!st.value||(st.value==='u')===o.used) && (!s || (o.label+' '+(o.expression||'')).toLowerCase().includes(s)));
+    sec.querySelector('.cnt').textContent = r.length+' élément(s) · cliquer une ligne pour le détail';
+    t.set(r);
+  };
+  [q,k,st].forEach(x=>x&&(x.oninput=apply)); apply();
+}
+objSection('unused', unused, `<div class="card" style="margin-bottom:14px"><b>${unused.length} objet(s) inutilisé(s)</b> <span class="muted">— candidats à la suppression ou au masquage. Vérifier qu'aucun autre rapport, Excel ou export n'utilise ce modèle avant de supprimer.</span></div>`);
+objSection('obj', D.objects);
+
+// ---- Tables -----------------------------------------------------------------
+(function(){
+  const rows = D.objects.filter(o=>o.kind==='table').map(t => {
+    const mem = D.objects.filter(o=>o.table===t.name && o.kind!=='table');
+    const cols = mem.filter(o=>o.kind==='column'), ms = mem.filter(o=>o.kind==='measure');
+    return {t, cols:cols.length, ucols:cols.filter(o=>!o.used).length, ms:ms.length, ums:ms.filter(o=>!o.used).length, mem};
+  });
+  const sz = rows.some(r=>r.t.size);
+  const cols = [
+    {t:'Table', v:r=>r.t.name, h:r=>`<b>${esc(r.t.name)}</b>${r.t.hidden?' <span class="badge">masquée</span>':''}${r.t.calculated?' <span class="badge">calculée</span>':''}`},
+    {t:'Statut', v:r=>r.t.used?1:0, h:r=>statusBadge(r.t)},
+    {t:'Colonnes', v:r=>r.cols, h:r=>`${r.cols}${r.ucols?` <span class="badge warn">${r.ucols} inutilisée(s)</span>`:''}`},
+    {t:'Mesures', v:r=>r.ms, h:r=>`${r.ms}${r.ums?` <span class="badge warn">${r.ums} inutilisée(s)</span>`:''}`},
+    {t:'% inutilisé', v:r=>(r.ucols+r.ums)/Math.max(1,r.cols+r.ms), h:r=>{const p=Math.round(100*(r.ucols+r.ums)/Math.max(1,r.cols+r.ms));return `<div class="bar" style="width:120px"><span style="width:${100-p}%;background:var(--ok)"></span><span style="width:${p}%;background:var(--warn)"></span></div><span class="muted">${p} %</span>`}},
+  ];
+  if (sz) cols.push({t:'Taille', v:r=>r.t.size||0, h:r=>fmtSize(r.t.size)});
+  const sec = document.getElementById('s-tables'); sec.innerHTML = '<div class="t"></div>';
+  table(sec.querySelector('.t'), cols, rows, r => `${objDetail(r.t)}<h3>Contenu</h3><div class="chips">${r.mem.map(o=>`<span class="badge ${o.used?'':'warn'}">${esc(o.kind_label)} ${esc(o.name)}</span>`).join('')}</div>`);
+})();
+
+// ---- Constats -----------------------------------------------------------------
+function findingRow(f){
+  const [t,c,i] = SEV[f.severity];
+  return `<div class="finding"><div class="fi ${c}">${i}</div><div style="flex:1"><div><span class="badge ${c}">${t}</span> <span class="badge">${esc(CAT[f.category]||f.category)}</span> <span class="mono muted">${esc(f.rule)}</span></div>
+  <div style="margin-top:4px">${esc(f.message)}</div>${f.object_id?`<div class="muted">Objet : ${lab(f.object_id)}</div>`:''}${f.recommendation?`<div class="muted">→ ${esc(f.recommendation)}</div>`:''}</div></div>`;
+}
+(function(){
+  const sec = document.getElementById('s-find');
+  const cats = [...new Set(D.findings.map(f=>f.category))];
+  sec.innerHTML = `<div class="toolbar"><select class="input"><option value="">Toutes les sévérités</option><option value="error">Erreurs</option><option value="warning">Avertissements</option><option value="info">Infos</option></select>
+  <select class="input"><option value="">Toutes les catégories</option>${cats.map(c=>`<option value="${c}">${esc(CAT[c]||c)}</option>`).join('')}</select><input class="input" placeholder="Rechercher…"><span class="muted cnt"></span></div><div class="card l" style="padding:0"></div>`;
+  const [sv, ct, q] = sec.querySelectorAll('select,input');
+  const apply = () => { const s=q.value.toLowerCase(); const r = D.findings.filter(f=>(!sv.value||f.severity===sv.value)&&(!ct.value||f.category===ct.value)&&(!s||(f.message+' '+f.rule+' '+(L[f.object_id]||'')).toLowerCase().includes(s)));
+    sec.querySelector('.cnt').textContent = r.length+' constat(s)'; sec.querySelector('.l').innerHTML = r.map(findingRow).join('') || '<div class="empty">Aucun constat</div>'; };
+  [sv,ct,q].forEach(x=>x.oninput=apply); apply();
+})();
+
+// ---- Visuels -----------------------------------------------------------------
+(function(){
+  const sec = document.getElementById('s-vis');
+  const pages = {};
+  D.visuals.forEach(v => (pages[v.report+' › '+v.page] ||= {hidden:v.page_hidden, list:[]}).list.push(v));
+  sec.innerHTML = Object.entries(pages).map(([p,{hidden,list}]) => `<div class="card page" style="padding:0"><div style="padding:12px 16px;border-bottom:1px solid var(--border)"><b>${esc(p)}</b> ${hidden?'<span class="badge">page masquée</span>':''} <span class="muted">${list.length} visuel(s)</span>${list.some(v=>v.broken)?' <span class="badge err">visuel cassé</span>':''}</div>
+   <div class="vis">${list.map(v=>`<div class="vc ${v.broken?'broken':''}"><b>${esc(v.title)}</b> <span class="muted">${esc(v.type||'')}</span>${v.broken?' <span class="badge err">cassé</span>'+D.findings.filter(f=>f.object_id===v.id&&f.severity==='error').map(f=>`<div style="color:var(--err);font-size:12.5px;margin-top:4px">${esc(f.message)}</div>`).join(''):''}<div class="chips">${v.uses.map(u=>`<span class="badge">${lab(u)}</span>`).join('')||'<span class="muted">aucun champ</span>'}</div></div>`).join('')}</div></div>`).join('') || '<div class="empty">Aucun visuel</div>';
+})();
+
+{ const h=(location.hash||'').slice(1); show(TABS.some(t=>t[0]===h)?h:'sum'); }
+</script>
+</body>
+</html>
