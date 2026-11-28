@@ -308,9 +308,15 @@ async function loadDesktop(){
   try{ S.desktop = await api("/api/desktop"); }catch(e){ S.desktop={available:false,instances:[],message:e.message}; }
   if(!S.data) render();
 }
+const APP_VERSION = "0.3.0";
+function normState(){
+  S.state = S.state || {};
+  S.state.recent = (S.state.recent||[]).map(r => typeof r==="string" ? {path:r} : r).filter(r => r && r.path);
+}
 async function goHome(){
   S.data=null; render();
   try{ S.state = await api("/api/state"); }catch(e){}
+  normState();
   render(); loadDesktop();
 }
 function openDesktop(i){ const inst=S.desktop.instances[i]; analyze(inst.pbix || ("localhost:"+inst.port)); }
@@ -318,6 +324,15 @@ function go(view){ S.view=view; render(); scrollTo({top:0}); }
 
 /* ---------------- render ---------------- */
 function render(){
+  try{ renderInner(); }
+  catch(e){
+    console.error(e);
+    $("#app").innerHTML = `<div class="hero"><div class="card"><div class="banner err">Erreur d'affichage : ${esc(e.message)}</div>
+      <p class="muted">Si une ancienne fenêtre noire de pbicleaner est encore ouverte, ferme-la, puis relance « Lancer pbicleaner.bat » et recharge la page (Ctrl+F5).</p>
+      <button class="btn" onclick="goHome()">Retour à l'accueil</button></div></div>`;
+  }
+}
+function renderInner(){
   const app = $("#app");
   if(!S.data){ app.innerHTML = topbar() + home(); return; }
   const d = S.data, o = d.summary.objects;
@@ -381,6 +396,7 @@ function home(){
     ["vpax","Export .vpax","Fichier de DAX Studio ou Bravo : modèle et tailles mémoire.",["Analyse","Tailles"]],
   ];
   return `<div class="home">
+    ${st.version && st.version!==APP_VERSION?`<div class="banner warn mb">⚠ Une ancienne version de pbicleaner (${esc(st.version)}) tourne encore en arrière-plan. Ferme toutes les fenêtres noires de pbicleaner, relance « Lancer pbicleaner.bat », puis recharge la page (Ctrl+F5).</div>`:""}
     <div class="home-hero">
       <div class="logo-mark" style="width:56px;height:56px;border-radius:16px;font-size:26px;margin:0 auto 16px">✦</div>
       <h1>Analyse et optimise tes rapports Power BI</h1>
@@ -696,6 +712,7 @@ function bindAfterRender(){ document.onkeydown = e => { if(e.key==="Escape"){ cl
 (async function init(){
   initTheme();
   try{ S.state = await api("/api/state"); }catch(e){ S.state={recent:[],dialogs:false}; }
+  normState();
   render(); loadDesktop();
 })();
 </script>
