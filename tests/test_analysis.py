@@ -78,7 +78,7 @@ def test_options_disable_rls_and_keep(sales_demo):
 
 def test_model_only_input_warns(sales_demo):
     res = analyze(sales_demo / "SalesDemo.SemanticModel")
-    assert any("no report loaded" in w for w in res.summary()["warnings"])
+    assert any("aucun rapport chargé" in w for w in res.summary()["warnings"])
 
 
 def test_m_references_ignore_strings_and_local_steps():

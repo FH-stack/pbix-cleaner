@@ -78,7 +78,7 @@ def load_project(path: Path | str, extra_reports: Optional[list[Path | str]] = N
         report_dirs += sorted(p for p in path.glob("*.Report") if p.is_dir())
         models = sorted(p for p in path.glob("*.SemanticModel") if p.is_dir())
         if len(models) > 1:
-            proj.warnings.append(f"several semantic models found, using {models[0].name}")
+            proj.warnings.append(f"plusieurs modèles trouvés, utilisation de {models[0].name}")
         model_dir = models[0] if models else None
     else:
         raise FileNotFoundError(f"unsupported input: {path}")
@@ -93,18 +93,18 @@ def load_project(path: Path | str, extra_reports: Optional[list[Path | str]] = N
                 model_dir = candidate
         if rep.is_thin:
             proj.warnings.append(
-                f"report '{rep.name}' is a thin report (live connection): provide the semantic "
-                "model folder to analyse model objects"
+                f"le rapport '{rep.name}' est connecté en direct (thin report) : fournir le dossier "
+                "du modèle sémantique pour analyser ses objets"
             )
 
     if model_dir is not None and proj.model is None:
         proj.model = load_semantic_model_dir(model_dir)
     if proj.model is None:
-        proj.warnings.append("no semantic model loaded: only report-side analysis is possible")
+        proj.warnings.append("aucun modèle sémantique chargé : seule l'analyse du rapport est possible")
     if not proj.reports:
         proj.warnings.append(
-            "no report loaded: every model object will look unused. Add the reports that use "
-            "this model (--report) before trusting the 'unused' list"
+            "aucun rapport chargé : tous les objets du modèle paraîtront inutilisés. Ajouter les "
+            "rapports qui utilisent ce modèle (--report) avant de se fier à la liste des inutilisés"
         )
     return proj
 
@@ -127,7 +127,7 @@ def _load_pbix(path: Path, proj: Project) -> None:
             proj.model.name = path.stem
         elif "DataModel" in names:
             proj.warnings.append(
-                "the .pbix model (DataModel) is a compressed VertiPaq backup that cannot be read "
-                "offline. Either save the file as PBIP in Power BI Desktop (recommended) or keep "
-                "it open and use the live connector to the local Analysis Services instance."
+                "le modèle d'un .pbix (DataModel) est une sauvegarde VertiPaq compressée, illisible "
+                "hors ligne. Enregistrer le fichier au format PBIP dans Power BI Desktop "
+                "(recommandé) pour une analyse complète."
             )

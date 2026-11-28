@@ -55,8 +55,8 @@ Ce sont les cas qui produisent des faux « inutilisés » dans les outils naïfs
 
 **Python 3.10+**, avec un **cœur d'analyse 100 % bibliothèque standard**. On y ajoute ensuite :
 
-- une **CLI** (déjà là) : scriptable, utilisable en CI (code retour ≠ 0 si un visuel est cassé) ;
-- **FastAPI + interface web locale** (étape suivante), servie sur `127.0.0.1` ; le front sera en React ou HTMX ;
+- une **CLI** : scriptable, utilisable en CI (code retour ≠ 0 si un visuel est cassé) ;
+- une **interface web locale** servie sur `127.0.0.1` par `http.server` (bibliothèque standard). FastAPI a été écarté au profit de la stdlib pour fonctionner sur les postes verrouillés (Device Guard bloque les exécutables et binaires non signés installés par pip). Le front est une page unique en HTML/JS natif ;
 - **openpyxl + Jinja2** pour l'export Excel / HTML interactif ;
 - **pythonnet** (option `live`, Windows) pour TOM/ADOMD vers Power BI Desktop.
 
@@ -168,8 +168,8 @@ pbix-cleaner/
 │   │   ├── rules.py            # constats + score
 │   │   └── analyzer.py         # façade analyze() / AnalysisResult
 │   ├── export/                 # (étape 2) html.py, excel.py, templates/
-│   ├── cleanup/                # (étape 3) backup.py, planner.py (dry-run), tmdl_editor.py, pbir_editor.py, validate.py
-│   └── web/                    # (étape 2) app FastAPI + front statique
+│   ├── cleanup/                # planner.py (cascade/blocage), executor.py (éditions TMDL/M/PBIR), runner.py (sauvegarde, dry-run, validation, rollback)
+│   └── web/                    # server.py (http.server stdlib, 127.0.0.1), payload.py, static/index.html (UI)
 └── tests/
     ├── make_fixture.py         # génère le PBIP d'exemple (relisible, régénérable)
     ├── fixtures/SalesDemo/     # PBIP TMDL + PBIR réaliste
@@ -179,7 +179,7 @@ pbix-cleaner/
 
 ---
 
-## 5. Comment le nettoyage (étape 3) s'appuiera sur ce socle
+## 5. Nettoyage (implémenté en v0.2 : `src/pbicleaner/cleanup/`)
 
 1. **Sauvegarde** : copie horodatée du dossier PBIP (ou `git stash`/commit si le dossier est un dépôt Git).
 2. **Plan (dry-run)** : on sélectionne des `Finding` ayant `cleanup_action=delete|hide`. Pour chaque objet, on calcule `transitive_dependents` et on **refuse** toute suppression dont l'impact touche un objet utilisé. On ajoute les effets de bord : les perspectives, les traductions (cultures), les `sortByColumn`, les niveaux de hiérarchie, les relations et le `ref table` de `model.tmdl`.

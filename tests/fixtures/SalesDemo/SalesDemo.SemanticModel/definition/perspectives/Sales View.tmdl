@@ -6,3 +6,4 @@ perspective 'Sales View'
 
 	perspectiveTable Product
 		perspectiveColumn Category
+		perspectiveColumn Color

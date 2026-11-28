@@ -469,6 +469,7 @@ perspective 'Sales View'
 
     perspectiveTable Product
         perspectiveColumn Category
+        perspectiveColumn Color
 """)
     w(d / "cultures" / "en-US.tmdl", """
 cultureInfo en-US
@@ -479,6 +480,16 @@ cultureInfo en-US
               "Language": "en-US"
             }
         contentType: json
+
+    translations
+        model Model
+            table 'Old Targets'
+                caption: Former targets
+            table Sales
+                measure 'Old KPI'
+                    caption: Former KPI
+                measure 'Total Sales'
+                    caption: Sales amount
 """)
 
     # ----------------------------------------------------------------- report

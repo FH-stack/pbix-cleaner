@@ -136,7 +136,7 @@ class GraphBuilder:
         for u in r.unresolved:
             self.res.diagnostics.append(Diagnostic(
                 "warning", owner, u,
-                "DAX reference not found in the model (broken reference or virtual column)",
+                "référence DAX introuvable dans le modèle (référence cassée ou colonne virtuelle)",
             ))
         for (t1, c1), (t2, c2) in r.userelationship:
             rel = self._find_relationship(t1, c1, t2, c2)
@@ -145,7 +145,7 @@ class GraphBuilder:
             else:
                 self.res.diagnostics.append(Diagnostic(
                     "error", owner, f"USERELATIONSHIP('{t1}'[{c1}], '{t2}'[{c2}])",
-                    "no relationship exists between these columns",
+                    "aucune relation n'existe entre ces colonnes",
                 ))
 
     def _function_name(self, name: str) -> str:
@@ -183,7 +183,7 @@ class GraphBuilder:
                         self.g.add_edge(cid, g.column_id(t.name, target.name), g.E_SORT_BY)
                     else:
                         self.res.diagnostics.append(Diagnostic(
-                            "error", cid, c.sort_by_column, "sortByColumn target does not exist"))
+                            "error", cid, c.sort_by_column, "la colonne de tri (sortByColumn) n'existe pas"))
                 for gb in c.group_by_columns:
                     target = m.find_column(t.name, gb)
                     if target:
@@ -212,7 +212,7 @@ class GraphBuilder:
                         self.g.add_edge(hid, g.column_id(t.name, col.name), g.E_HIERARCHY_LEVEL, lv.name)
                     else:
                         self.res.diagnostics.append(Diagnostic(
-                            "error", hid, lv.column, f"hierarchy level '{lv.name}' points to a missing column"))
+                            "error", hid, lv.column, f"le niveau de hiérarchie '{lv.name}' pointe vers une colonne absente"))
             for ci in t.calculation_items.values():
                 ciid = g.calcitem_id(t.name, ci.name)
                 self._dax(ciid, ci.expression)
@@ -226,7 +226,7 @@ class GraphBuilder:
                     self.g.add_edge(rid, g.column_id(c.table, c.name), g.E_RELATIONSHIP_KEY)
                 else:
                     self.res.diagnostics.append(Diagnostic(
-                        "error", rid, f"'{tbl}'[{col}]", "relationship key column does not exist"))
+                        "error", rid, f"'{tbl}'[{col}]", "la colonne clé de la relation n'existe pas"))
 
         for role in m.roles:
             rid = f"{g.ROLE}:{role.name}"
@@ -234,7 +234,7 @@ class GraphBuilder:
             for tp in role.table_permissions:
                 t = m.find_table(tp.table)
                 if not t:
-                    self.res.diagnostics.append(Diagnostic("error", rid, tp.table, "RLS table does not exist"))
+                    self.res.diagnostics.append(Diagnostic("error", rid, tp.table, "la table du rôle RLS n'existe pas"))
                     continue
                 self.g.add_edge(rid, g.table_id(t.name), g.E_RLS)
                 self._dax(rid, tp.filter_expression, t.name, kind=g.E_RLS)
@@ -299,7 +299,7 @@ class GraphBuilder:
             if not targets and self.project.model is not None:
                 self.res.diagnostics.append(Diagnostic(
                     "error", owner, ref.label(),
-                    f"report field not found in the semantic model ({ref.kind}) – visual will be broken",
+                    f"champ du rapport introuvable dans le modèle ({ref.kind}) : le visuel est cassé",
                 ))
             for t in targets:
                 self.g.add_edge(owner, t, kind, ref.context)

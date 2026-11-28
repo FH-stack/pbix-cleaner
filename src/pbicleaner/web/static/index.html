@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pbicleaner</title>
+<style>
+:root{
+  --bg:#f5f6fa; --surface:#ffffff; --surface-2:#f0f2f7; --border:#e3e6ee; --text:#1c2033; --muted:#6b7189;
+  --primary:#5b4fe0; --primary-2:#efedff; --primary-text:#ffffff;
+  --ok:#14945d; --ok-bg:#e5f6ee; --warn:#b26a00; --warn-bg:#fff3dc; --err:#d03a3a; --err-bg:#fde8e8;
+  --info:#2f6fd6; --info-bg:#e6efff; --shadow:0 1px 2px rgba(20,24,40,.06),0 4px 16px rgba(20,24,40,.06);
+  --radius:14px; --mono:ui-monospace,"Cascadia Code",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#12141c; --surface:#1a1d28; --surface-2:#222636; --border:#2c3144; --text:#e8eaf3; --muted:#9aa0b8;
+  --primary:#8a7fff; --primary-2:#2a2752; --ok:#3ccf8e; --ok-bg:#163327; --warn:#f0b350; --warn-bg:#3a2e14;
+  --err:#ff6b6b; --err-bg:#3d1c1f; --info:#6ea5ff; --info-bg:#1a2944; --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
+}}
+:root[data-theme="dark"]{
+  --bg:#12141c; --surface:#1a1d28; --surface-2:#222636; --border:#2c3144; --text:#e8eaf3; --muted:#9aa0b8;
+  --primary:#8a7fff; --primary-2:#2a2752; --ok:#3ccf8e; --ok-bg:#163327; --warn:#f0b350; --warn-bg:#3a2e14;
+  --err:#ff6b6b; --err-bg:#3d1c1f; --info:#6ea5ff; --info-bg:#1a2944; --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI Variable","Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--primary)}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--border)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;letter-spacing:-.01em;cursor:pointer}
+.logo-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--primary),#c04fe0);display:grid;place-items:center;color:#fff;font-size:15px}
+.path{flex:1;min-width:0;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);background:var(--surface);padding:8px 14px;border-radius:10px;cursor:pointer;font-weight:600;transition:.15s}
+.btn:hover{border-color:var(--primary)}
+.btn.primary{background:var(--primary);color:var(--primary-text);border-color:var(--primary)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{background:var(--err);border-color:var(--err);color:#fff}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.lg{padding:12px 20px;font-size:15px;border-radius:12px}
+.layout{display:flex;min-height:calc(100vh - 57px)}
+.nav{width:220px;flex-shrink:0;padding:16px 12px;border-right:1px solid var(--border);background:var(--surface)}
+.nav button{display:flex;width:100%;align-items:center;gap:10px;padding:10px 12px;border:0;background:none;border-radius:10px;cursor:pointer;color:var(--muted);font-weight:600;text-align:left}
+.nav button:hover{background:var(--surface-2);color:var(--text)}
+.nav button.active{background:var(--primary-2);color:var(--primary)}
+.nav .count{margin-left:auto;font-size:12px;background:var(--surface-2);padding:1px 8px;border-radius:20px;color:var(--muted)}
+.nav button.active .count{background:var(--surface)}
+main{flex:1;min-width:0;padding:24px 28px 60px;max-width:1320px}
+h1{font-size:24px;margin:0 0 4px;letter-spacing:-.02em}
+h2{font-size:17px;margin:0 0 12px}
+.sub{color:var(--muted);margin:0 0 20px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+.kpi .label{color:var(--muted);font-size:13px;font-weight:600}
+.kpi .value{font-size:26px;font-weight:700;letter-spacing:-.02em}
+.kpi .value small{font-size:14px;color:var(--muted);font-weight:600}
+.bar{height:6px;background:var(--surface-2);border-radius:6px;overflow:hidden;margin-top:10px}
+.bar>span{display:block;height:100%;background:var(--warn);border-radius:6px}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600;background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.badge.ok{background:var(--ok-bg);color:var(--ok)} .badge.warn{background:var(--warn-bg);color:var(--warn)}
+.badge.err{background:var(--err-bg);color:var(--err)} .badge.info{background:var(--info-bg);color:var(--info)}
+.badge.pri{background:var(--primary-2);color:var(--primary)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex-shrink:0}
+.dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)}
+.health{display:flex;gap:24px;align-items:center}
+.gauge{position:relative;width:150px;height:150px;flex-shrink:0}
+.gauge .center{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.gauge .score{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.gauge .grade{font-size:13px;color:var(--muted);font-weight:600}
+.hero{max-width:760px;margin:60px auto;text-align:center}
+.hero h1{font-size:34px}
+.hero .card{text-align:left;margin-top:28px}
+.drop{border:2px dashed var(--border);border-radius:var(--radius);padding:28px;text-align:center;background:var(--surface-2)}
+.input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.input:focus{outline:2px solid var(--primary-2);border-color:var(--primary)}
+.recent{list-style:none;padding:0;margin:8px 0 0}
+.recent li{padding:9px 12px;border-radius:10px;cursor:pointer;display:flex;gap:10px;align-items:center;font-size:13px}
+.recent li:hover{background:var(--surface-2)}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.seg{display:inline-flex;background:var(--surface-2);padding:3px;border-radius:10px}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:8px;cursor:pointer;font-weight:600;color:var(--muted)}
+.seg button.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+select.input{width:auto}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);position:sticky;top:57px;background:var(--surface)}
+td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr.click{cursor:pointer} tr.click:hover td{background:var(--surface-2)}
+.tbl{padding:0;overflow:hidden}
+.name{font-weight:600}
+.muted{color:var(--muted)}
+.mono{font-family:var(--mono);font-size:12.5px}
+.drawer-bg{position:fixed;inset:0;background:rgba(10,12,20,.35);z-index:40;display:none}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--surface);z-index:41;transform:translateX(100%);transition:transform .2s;overflow:auto;padding:24px;border-left:1px solid var(--border)}
+.drawer.open{transform:none} .drawer-bg.open{display:block}
+pre.code{background:var(--surface-2);padding:12px;border-radius:10px;overflow:auto;font-family:var(--mono);font-size:12.5px;white-space:pre-wrap;margin:0}
+.chain{list-style:none;padding:0;margin:0}
+.chain li{position:relative;padding:6px 0 6px 22px}
+.chain li:before{content:"";position:absolute;left:6px;top:0;bottom:0;border-left:2px solid var(--primary-2)}
+.chain li:after{content:"";position:absolute;left:2px;top:13px;width:10px;height:10px;border-radius:50%;background:var(--primary)}
+.link{color:var(--primary);cursor:pointer;font-weight:600}
+.link:hover{text-decoration:underline}
+.finding{display:flex;gap:14px;padding:14px 16px;border-bottom:1px solid var(--border)}
+.finding:last-child{border-bottom:0}
+.ficon{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex-shrink:0;font-weight:800}
+.ficon.error{background:var(--err-bg);color:var(--err)} .ficon.warning{background:var(--warn-bg);color:var(--warn)} .ficon.info{background:var(--info-bg);color:var(--info)}
+.group{margin-bottom:14px}
+.group-h{display:flex;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;user-select:none}
+.group-h .t{font-weight:700}
+.items{border-top:1px solid var(--border);max-height:320px;overflow:auto}
+.item{display:flex;gap:10px;align-items:center;padding:8px 16px 8px 42px;font-size:13px}
+.item:hover{background:var(--surface-2)}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:pointer}
+.compare{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;text-align:center}
+.compare .big{font-size:30px;font-weight:800}
+.arrow{font-size:22px;color:var(--muted)}
+.banner{padding:12px 16px;border-radius:12px;font-weight:600;display:flex;gap:10px;align-items:flex-start}
+.banner.ok{background:var(--ok-bg);color:var(--ok)} .banner.err{background:var(--err-bg);color:var(--err)}
+.banner.warn{background:var(--warn-bg);color:var(--warn)} .banner.info{background:var(--info-bg);color:var(--info)}
+.modal-bg{position:fixed;inset:0;background:rgba(10,12,20,.45);z-index:60;display:grid;place-items:center;padding:16px}
+.modal{max-width:520px;width:100%}
+.loading{position:fixed;inset:0;background:rgba(10,12,20,.25);z-index:80;display:grid;place-items:center}
+.spinner{width:44px;height:44px;border-radius:50%;border:4px solid var(--primary-2);border-top-color:var(--primary);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--err);color:#fff;padding:12px 18px;border-radius:12px;z-index:90;box-shadow:var(--shadow);max-width:90vw}
+.vis{display:flex;flex-direction:column;gap:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+.mb{margin-bottom:16px}
+@media (max-width:860px){.nav{display:none}main{padding:16px}.health{flex-direction:column;align-items:flex-start}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="overlay"></div>
+<script>
+"use strict";
+const RULES = {
+  BROKEN_REFERENCE:"Référence cassée", UNRESOLVED_DAX_REFERENCE:"Référence DAX non résolue",
+  UNUSED_TABLE:"Table inutilisée", UNUSED_COLUMN:"Colonne inutilisée", UNUSED_MEASURE:"Mesure inutilisée",
+  UNUSED_HIERARCHY:"Hiérarchie inutilisée", UNUSED_RELATIONSHIP:"Relation inutilisée", UNUSED_QUERY:"Requête Power Query inutilisée",
+  QUERY_FEEDS_UNUSED_TABLES:"Requête alimentant des tables inutilisées", UNUSED_FUNCTION:"Fonction DAX inutilisée",
+  AUTO_DATE_TIME:"Date/heure automatique activée", BIDIRECTIONAL_RELATIONSHIP:"Relation bidirectionnelle",
+  MANY_TO_MANY_RELATIONSHIP:"Relation plusieurs-à-plusieurs", VISIBLE_FOREIGN_KEY:"Clé étrangère visible",
+  CALCULATED_COLUMN:"Colonne calculée", IMPLICIT_MEASURE:"Mesure implicite", MEASURE_WITHOUT_FORMAT:"Mesure sans format",
+  DAX_IFERROR:"IFERROR / ISERROR", DAX_UNQUALIFIED_COLUMN:"Colonne non qualifiée", DAX_QUALIFIED_MEASURE:"Mesure qualifiée", EMPTY_ROLE:"Rôle vide"
+};
+const CATS = {unused:"Inutilisés", broken:"Erreurs", performance:"Performance", modeling:"Modélisation", dax:"DAX", security:"Sécurité"};
+const SEV = {error:"Erreur", warning:"Avertissement", info:"Conseil"};
+const KIND_ORDER = ["table","measure","column","hierarchy","relationship","expression","function"];
+const KIND_PLURAL = {table:"Tables",column:"Colonnes",measure:"Mesures",hierarchy:"Hiérarchies",relationship:"Relations",expression:"Requêtes Power Query",function:"Fonctions DAX",calcitem:"Éléments de calcul",role:"Rôles"};
+const USEDBY = {report:"rapport", rls:"RLS", model:"modèle"};
+
+const S = {state:null, data:null, view:"overview", f:{q:"",status:"all",kind:"",table:""}, ff:{sev:"all",cat:""},
+  sel:{delete:new Set(), hide:new Set()}, removePq:true, preview:null, previewKey:null, result:null, open:{}};
+
+const $ = (s, el=document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => new Intl.NumberFormat("fr-FR").format(n);
+
+async function api(route, body){
+  const r = await fetch(route, {method: body===undefined ? "GET":"POST", headers:{"Content-Type":"application/json"}, body: body===undefined?undefined:JSON.stringify(body)});
+  const j = await r.json();
+  if(!r.ok || j.error) throw new Error(j.error || r.statusText);
+  return j;
+}
+function loading(on, text){ $("#overlay").innerHTML = on ? `<div class="loading"><div style="text-align:center"><div class="spinner" style="margin:auto"></div><div style="margin-top:12px;font-weight:600;color:#fff;text-shadow:0 1px 3px #0008">${esc(text||"")}</div></div></div>` : ""; }
+function toast(msg){ const d=document.createElement("div"); d.className="toast"; d.textContent=msg; document.body.appendChild(d); setTimeout(()=>d.remove(),6000); }
+
+/* ---------------- theme ---------------- */
+function initTheme(){ try{ const t=localStorage.getItem("pbic-theme"); if(t) document.documentElement.dataset.theme=t; }catch(e){} }
+function toggleTheme(){
+  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
+  const nxt = cur==="dark"?"light":"dark"; document.documentElement.dataset.theme=nxt;
+  try{ localStorage.setItem("pbic-theme", nxt);}catch(e){}
+}
+
+/* ---------------- actions ---------------- */
+async function pick(mode){
+  try{ const r = await api("/api/pick",{mode}); if(r.path){ $("#path-input") && ($("#path-input").value=r.path); analyze(r.path);} }
+  catch(e){ toast("Sélecteur indisponible : colle le chemin dans le champ. ("+e.message+")"); }
+}
+async function analyze(path){
+  path = (path||"").trim().replace(/^"|"$/g,"");
+  if(!path){ toast("Indique le chemin d'un fichier .pbip ou d'un dossier de projet."); return; }
+  loading(true,"Analyse du projet…");
+  try{
+    const d = await api("/api/analyze",{path});
+    S.data = d; S.preview=null; S.result=null; S.previewKey=null;
+    S.sel.delete = new Set(d.default_selection.delete); S.sel.hide = new Set(d.default_selection.hide);
+    if(S.view==="home") S.view="overview";
+    render();
+  }catch(e){ toast(e.message); }
+  finally{ loading(false); }
+}
+function selKey(){ return JSON.stringify([[...S.sel.delete].sort(),[...S.sel.hide].sort(),S.removePq]); }
+async function runPreview(){
+  loading(true,"Simulation sur une copie temporaire…");
+  try{
+    S.preview = await api("/api/preview",{path:S.data.path, delete:[...S.sel.delete], hide:[...S.sel.hide], remove_pq:S.removePq});
+    S.previewKey = selKey(); S.result=null; render();
+    document.getElementById("preview-anchor")?.scrollIntoView({behavior:"smooth"});
+  }catch(e){ toast(e.message); } finally{ loading(false); }
+}
+function confirmExecute(){
+  const n = S.preview?.plan?.actions?.length || 0;
+  modal(`<h2>Lancer l'optimisation ?</h2>
+    <p>${n} action(s) vont être appliquées aux fichiers du projet.</p>
+    <ul class="muted" style="padding-left:18px">
+      <li>Une <b>sauvegarde automatique</b> est créée avant toute modification (dossier <span class="mono">_pbicleaner_backups</span>).</li>
+      <li>Une vérification est faite après : en cas de problème, le projet est <b>restauré automatiquement</b>.</li>
+      <li><b>Ferme le projet dans Power BI Desktop</b> avant de continuer, sinon il pourrait écraser les modifications.</li>
+    </ul>
+    <div class="row" style="justify-content:flex-end;margin-top:16px">
+      <button class="btn" onclick="closeModal()">Annuler</button>
+      <button class="btn primary" onclick="closeModal();runExecute()">Optimiser maintenant</button>
+    </div>`);
+}
+async function runExecute(){
+  loading(true,"Sauvegarde, optimisation et vérification…");
+  try{
+    S.result = await api("/api/execute",{path:S.data.path, delete:[...S.sel.delete], hide:[...S.sel.hide], remove_pq:S.removePq});
+    const res = S.result;
+    if(res.validation.ok && !res.rolled_back){
+      const d = await api("/api/analyze",{path:S.data.path});
+      S.data = d; S.sel.delete=new Set(d.default_selection.delete); S.sel.hide=new Set(d.default_selection.hide);
+    }
+    S.preview=null; S.previewKey=null; S.view="optimize"; render();
+    scrollTo({top:0,behavior:"smooth"});
+  }catch(e){ toast(e.message); } finally{ loading(false); }
+}
+function askRestore(path){
+  modal(`<h2>Restaurer cette sauvegarde ?</h2>
+    <p class="mono" style="word-break:break-all">${esc(path)}</p>
+    <p class="muted">Les fichiers du modèle et des rapports reprendront exactement leur état d'avant l'optimisation. Ferme Power BI Desktop avant de continuer.</p>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn" onclick="closeModal()">Annuler</button>
+      <button class="btn danger" onclick='closeModal();doRestore(${JSON.stringify(path)})'>Restaurer</button>
+    </div>`);
+}
+async function doRestore(path){
+  loading(true,"Restauration…");
+  try{ await api("/api/restore",{backup:path}); S.result=null; await analyze(S.data.path); toast2("Sauvegarde restaurée."); }
+  catch(e){ toast(e.message); } finally{ loading(false); }
+}
+function toast2(msg){ const d=document.createElement("div"); d.className="toast"; d.style.background="var(--ok)"; d.textContent=msg; document.body.appendChild(d); setTimeout(()=>d.remove(),4000); }
+function modal(html){ $("#overlay").innerHTML = `<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="card modal">${html}</div></div>`; }
+function closeModal(){ $("#overlay").innerHTML=""; }
+function exportJson(){
+  const blob = new Blob([JSON.stringify(S.data,null,2)],{type:"application/json"});
+  const a = document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download = (S.data.summary.model||"analyse")+"_pbicleaner.json"; a.click();
+}
+function go(view){ S.view=view; render(); scrollTo({top:0}); }
+
+/* ---------------- render ---------------- */
+function render(){
+  const app = $("#app");
+  if(!S.data){ app.innerHTML = topbar() + home(); return; }
+  const d = S.data, o = d.summary.objects;
+  const unused = KIND_ORDER.reduce((a,k)=>a+(o[k]?.unused||0),0);
+  const errs = d.summary.findings.error;
+  const nav = [
+    ["overview","◎","Vue d'ensemble",""],
+    ["objects","▤","Objets",fmt(d.objects.length)],
+    ["findings","⚑","Constats",fmt(d.findings.length)],
+    ["visuals","▦","Visuels",fmt(d.visuals.length)],
+    ["optimize","✦","Optimisation",unused?fmt(unused):""],
+    ["backups","⟲","Sauvegardes",d.backups.length?fmt(d.backups.length):""],
+  ];
+  app.innerHTML = topbar() + `<div class="layout"><nav class="nav">${nav.map(([v,i,l,c])=>
+    `<button class="${S.view===v?"active":""}" onclick="go('${v}')"><span>${i}</span>${l}${c?`<span class="count">${c}</span>`:""}</button>`).join("")}
+    ${errs?`<div class="banner err" style="margin-top:16px;font-size:13px">⚠ ${errs} erreur(s) dans le rapport</div>`:""}
+    </nav><main>${({overview,objects:objectsView,findings:findingsView,visuals:visualsView,optimize,backups:backupsView})[S.view]?.() || ""}</main></div>
+    <div class="drawer-bg" id="dbg" onclick="closeDrawer()"></div><aside class="drawer" id="drawer"></aside>`;
+  bindAfterRender();
+}
+function topbar(){
+  return `<header class="topbar">
+    <div class="logo" onclick="S.data=null;render()"><div class="logo-mark">✦</div>pbicleaner</div>
+    <div class="path" title="${esc(S.data?.path||"")}">${S.data?esc(S.data.path):"Audit et optimisation de projets Power BI, en local"}</div>
+    ${S.data?`<button class="btn" onclick="analyze(S.data.path)">↻ Réanalyser</button><button class="btn" onclick="exportJson()">⤓ JSON</button><button class="btn primary" onclick="S.data=null;render()">Ouvrir…</button>`:""}
+    <button class="btn ghost" title="Thème clair / sombre" onclick="toggleTheme()">☾</button>
+  </header>`;
+}
+function home(){
+  const st = S.state || {recent:[],dialogs:true};
+  return `<div class="hero">
+    <div class="logo-mark" style="width:56px;height:56px;border-radius:16px;font-size:26px;margin:0 auto 18px">✦</div>
+    <h1>Analyse et optimise tes rapports Power BI</h1>
+    <p class="sub">Mesures, colonnes et tables inutilisées, visuels cassés, dépendances, puis nettoyage sécurisé avec sauvegarde. Tout reste sur ton ordinateur.</p>
+    <div class="card">
+      <div class="drop">
+        <div style="font-size:15px;font-weight:700;margin-bottom:12px">Ouvre un projet Power BI</div>
+        <div class="row" style="justify-content:center">
+          <button class="btn primary lg" onclick="pick('file')" ${st.dialogs?"":"disabled"}>📄 Choisir un fichier .pbip</button>
+          <button class="btn lg" onclick="pick('folder')" ${st.dialogs?"":"disabled"}>📁 Choisir un dossier</button>
+        </div>
+        <div class="muted" style="margin-top:10px;font-size:12.5px">Formats : .pbip (complet), dossier .SemanticModel / .Report, .pbit, .pbix (rapport seul)</div>
+      </div>
+      <div style="margin-top:16px" class="row">
+        <input id="path-input" class="input" style="flex:1" placeholder="…ou colle un chemin, ex. C:\\BI\\Ventes\\Ventes.pbip" onkeydown="if(event.key==='Enter')analyze(this.value)">
+        <button class="btn" onclick="analyze($('#path-input').value)">Analyser</button>
+      </div>
+      ${st.recent.length?`<div style="margin-top:18px"><div class="muted" style="font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em">Récents</div>
+        <ul class="recent">${st.recent.map(p=>`<li onclick='analyze(${JSON.stringify(p)})'>🕘 <span class="mono">${esc(p)}</span></li>`).join("")}</ul></div>`:""}
+    </div>
+    <p class="muted" style="margin-top:18px;font-size:12.5px">Astuce : dans Power BI Desktop, Fichier › Enregistrer sous › « Projet Power BI (*.pbip) ».</p>
+  </div>`;
+}
+
+function gauge(score, grade){
+  const r=62, c=2*Math.PI*r, pct=Math.max(0,Math.min(100,score))/100;
+  const col = score>=75?"var(--ok)":score>=50?"var(--warn)":"var(--err)";
+  return `<div class="gauge"><svg width="150" height="150" viewBox="0 0 150 150">
+    <circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="14"/>
+    <circle cx="75" cy="75" r="${r}" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round"
+      stroke-dasharray="${c*pct} ${c}" transform="rotate(-90 75 75)"/></svg>
+    <div class="center"><div><div class="score">${score}</div><div class="grade">Note ${grade}</div></div></div></div>`;
+}
+function overview(){
+  const d=S.data, s=d.summary, h=s.health, o=s.objects;
+  const kinds = KIND_ORDER.filter(k=>o[k]?.total);
+  const unusedTotal = kinds.reduce((a,k)=>a+o[k].unused,0);
+  const top = d.findings.filter(f=>f.severity!=="info").slice(0,6);
+  return `<h1>${esc(s.model||"Projet")}</h1>
+  <p class="sub">${s.reports.map(r=>`${esc(r.name)} · ${r.pages} pages · ${r.visuals} visuels · ${r.bookmarks} signets${r.thin?" · connecté en direct":""}`).join("<br>")||"Aucun rapport chargé"}</p>
+  ${s.warnings.map(w=>`<div class="banner warn mb">⚠ ${esc(w)}</div>`).join("")}
+  <div class="grid g2 mb">
+    <div class="card"><h2>Santé du modèle</h2><div class="health">${gauge(h.score,h.grade)}
+      <div style="flex:1">
+        ${[["Objets inutilisés",h.penalties.unused,40],["Erreurs",h.penalties.errors,30],["Avertissements",h.penalties.warnings,20],["Conseils",h.penalties.infos,10]].map(([l,v,m])=>
+        `<div style="margin-bottom:10px"><div class="row" style="font-size:13px"><span>${l}</span><span class="spacer"></span><span class="muted">−${v} / ${m}</span></div><div class="bar"><span style="width:${v/m*100}%;background:${v?"var(--err)":"var(--ok)"}"></span></div></div>`).join("")}
+      </div></div></div>
+    <div class="card"><h2>Potentiel d'optimisation</h2>
+      <div class="kpi"><div class="value">${fmt(unusedTotal)} <small>objets inutilisés</small></div></div>
+      <p class="muted">${Math.round(h.unused_ratio*100)} % des mesures et colonnes ne servent à rien. Les supprimer allège le modèle, accélère l'actualisation et clarifie le rapport.</p>
+      <div class="row"><span class="badge err">${s.findings.error} erreurs</span><span class="badge warn">${s.findings.warning} avertissements</span><span class="badge info">${s.findings.info} conseils</span></div>
+      <div style="margin-top:16px" class="row"><button class="btn primary" onclick="go('optimize')">✦ Préparer l'optimisation</button><button class="btn" onclick="S.f.status='unused';go('objects')">Voir les inutilisés</button></div>
+    </div>
+  </div>
+  <div class="grid g4 mb">${kinds.map(k=>`<div class="card kpi" style="cursor:pointer" onclick="S.f.kind='${k}';S.f.status='all';go('objects')">
+      <div class="label">${KIND_PLURAL[k]}</div><div class="value">${fmt(o[k].total)}</div>
+      <div class="row" style="font-size:12.5px"><span class="${o[k].unused?"badge warn":"badge ok"}">${o[k].unused?fmt(o[k].unused)+" inutilisé(s)":"tous utilisés"}</span></div>
+      <div class="bar"><span style="width:${o[k].total?o[k].unused/o[k].total*100:0}%"></span></div></div>`).join("")}</div>
+  ${top.length?`<div class="card tbl"><div class="row" style="padding:16px 16px 0"><h2>Points principaux</h2><span class="spacer"></span><span class="link" onclick="go('findings')">Tout voir →</span></div>${top.map(findingRow).join("")}</div>`:""}`;
+}
+
+function filteredObjects(){
+  const f=S.f, q=f.q.toLowerCase();
+  return S.data.objects.filter(o=>(f.status==="all"||(f.status==="unused"?!o.used:o.used))
+    && (!f.kind||o.kind===f.kind) && (!f.table||o.table===f.table)
+    && (!q||o.label.toLowerCase().includes(q)||(o.expression||"").toLowerCase().includes(q)));
+}
+function objectsView(){
+  const d=S.data, rows=filteredObjects();
+  const kinds=[...new Set(d.objects.map(o=>o.kind))];
+  const tables=[...new Set(d.objects.map(o=>o.table).filter(Boolean))].sort();
+  return `<h1>Objets du modèle</h1><p class="sub">Clique sur un objet pour voir pourquoi il est utilisé, ses dépendances et son code DAX.</p>
+  <div class="toolbar">
+    <input class="input" style="max-width:300px" placeholder="Rechercher (nom ou DAX)…" value="${esc(S.f.q)}" oninput="S.f.q=this.value;refreshTable()">
+    <div class="seg">${[["all","Tous"],["unused","Inutilisés"],["used","Utilisés"]].map(([v,l])=>`<button class="${S.f.status===v?"on":""}" onclick="S.f.status='${v}';render()">${l}</button>`).join("")}</div>
+    <select class="input" onchange="S.f.kind=this.value;render()"><option value="">Tous les types</option>${kinds.map(k=>`<option value="${k}" ${S.f.kind===k?"selected":""}>${esc(d.kinds[k]||k)}</option>`).join("")}</select>
+    <select class="input" onchange="S.f.table=this.value;render()"><option value="">Toutes les tables</option>${tables.map(t=>`<option ${S.f.table===t?"selected":""}>${esc(t)}</option>`).join("")}</select>
+    <span class="spacer"></span><span class="muted" id="obj-count">${fmt(rows.length)} objet(s)</span>
+  </div>
+  <div class="card tbl"><table><thead><tr><th></th><th>Nom</th><th>Type</th><th>Table</th><th>Utilisé par</th><th>Dépendants</th></tr></thead><tbody id="obj-body">${objRows(rows)}</tbody></table></div>`;
+}
+function objRows(rows){
+  if(!rows.length) return `<tr><td colspan="6" class="empty">Aucun objet ne correspond.</td></tr>`;
+  return rows.slice(0,800).map(o=>`<tr class="click" onclick='openObj(${JSON.stringify(o.id)})'>
+    <td style="width:24px"><span class="dot ${o.used?"ok":"warn"}" title="${o.used?"Utilisé":"Inutilisé"}"></span></td>
+    <td><span class="name">${esc(o.kind==="relationship"?o.label:o.name)}</span> ${o.hidden?'<span class="badge">masqué</span>':""} ${o.calculated?'<span class="badge pri">calculé</span>':""} ${o.origin==="report"?'<span class="badge info">rapport</span>':""}</td>
+    <td class="muted">${esc(o.kind_label)}</td><td class="muted">${esc(o.table||"")}</td>
+    <td>${o.used?o.used_by.map(u=>`<span class="badge ok">${USEDBY[u]||u}</span>`).join(" "):'<span class="badge warn">inutilisé</span>'}</td>
+    <td class="muted">${o.dependents.length||""}</td></tr>`).join("");
+}
+function refreshTable(){ const r=filteredObjects(); $("#obj-body").innerHTML=objRows(r); $("#obj-count").textContent=fmt(r.length)+" objet(s)"; }
+
+function lbl(id){ return S.data.labels[id] || id; }
+function objLink(id){
+  const known = S.data.objects.some(o=>o.id===id);
+  return known ? `<span class="link" onclick='openObj(${JSON.stringify(id)})'>${esc(lbl(id))}</span>` : `<span>${esc(lbl(id))}</span>`;
+}
+function openObj(id){
+  const o = S.data.objects.find(x=>x.id===id); if(!o) return;
+  const fs = S.data.findings.filter(f=>f.object_id===id);
+  $("#drawer").innerHTML = `<div class="row"><span class="badge pri">${esc(o.kind_label)}</span>${o.used?'<span class="badge ok">utilisé</span>':'<span class="badge warn">inutilisé</span>'}<span class="spacer"></span><button class="btn ghost" onclick="closeDrawer()">✕</button></div>
+    <h1 style="margin-top:12px;word-break:break-word">${esc(o.kind==="relationship"?o.label:o.name)}</h1>
+    <p class="sub">${o.table?"Table "+esc(o.table):""} ${o.data_type?" · "+esc(o.data_type):""} ${o.display_folder?" · dossier "+esc(o.display_folder):""}</p>
+    ${fs.map(f=>`<div class="banner ${f.severity==="error"?"err":f.severity==="warning"?"warn":"info"} mb" style="font-weight:500"><div><b>${esc(RULES[f.rule]||f.rule)}</b><br>${esc(f.message)}${f.recommendation?`<br><span style="opacity:.85">→ ${esc(f.recommendation)}</span>`:""}</div></div>`).join("")}
+    ${o.used?`<h2>Pourquoi est-il conservé ?</h2><ul class="chain mb">${o.why.length?o.why.map(w=>`<li>${objLink(w.source)} <span class="muted">— ${esc(w.kind)} →</span> ${objLink(w.target)}</li>`).join(""):`<li class="muted">Utilisé directement (${o.used_by.map(u=>USEDBY[u]).join(", ")})</li>`}</ul>`:
+      `<div class="banner warn mb">Aucun visuel, filtre, signet, rôle ou relation nécessaire n'utilise cet objet.</div>`}
+    ${o.expression?`<h2>Expression</h2><pre class="code mb">${esc(o.expression)}</pre>`:""}
+    <h2>Utilise (${o.dependencies.length})</h2><div class="chips mb">${o.dependencies.map(x=>`<span class="badge">${objLink(x)}</span>`).join("")||'<span class="muted">—</span>'}</div>
+    <h2>Utilisé par (${o.dependents.length})</h2><div class="chips mb">${o.dependents.map(x=>`<span class="badge">${objLink(x)}</span>`).join("")||'<span class="muted">—</span>'}</div>
+    <p class="muted mono" style="font-size:11px">${esc(o.id)}</p>`;
+  $("#drawer").classList.add("open"); $("#dbg").classList.add("open");
+}
+function closeDrawer(){ $("#drawer")?.classList.remove("open"); $("#dbg")?.classList.remove("open"); }
+
+function findingRow(f){
+  const icon={error:"!",warning:"▲",info:"i"}[f.severity];
+  return `<div class="finding"><div class="ficon ${f.severity}">${icon}</div><div style="flex:1;min-width:0">
+    <div class="row" style="gap:8px"><b>${esc(RULES[f.rule]||f.rule)}</b><span class="badge">${esc(CATS[f.category]||f.category)}</span></div>
+    <div>${esc(f.message)}</div>
+    ${f.recommendation?`<div class="muted" style="font-size:13px">→ ${esc(f.recommendation)}</div>`:""}
+    ${f.object_id?`<div style="font-size:13px;margin-top:2px">${objLink(f.object_id)}</div>`:""}
+  </div></div>`;
+}
+function findingsView(){
+  const d=S.data, ff=S.ff;
+  const list=d.findings.filter(f=>(ff.sev==="all"||f.severity===ff.sev)&&(!ff.cat||f.category===ff.cat));
+  const cats=[...new Set(d.findings.map(f=>f.category))];
+  return `<h1>Constats</h1><p class="sub">Erreurs, objets inutilisés et recommandations de bonnes pratiques.</p>
+  <div class="toolbar"><div class="seg">${[["all","Tous"],["error","Erreurs"],["warning","Avertissements"],["info","Conseils"]].map(([v,l])=>`<button class="${ff.sev===v?"on":""}" onclick="S.ff.sev='${v}';render()">${l}</button>`).join("")}</div>
+  <select class="input" onchange="S.ff.cat=this.value;render()"><option value="">Toutes les catégories</option>${cats.map(c=>`<option value="${c}" ${ff.cat===c?"selected":""}>${esc(CATS[c]||c)}</option>`).join("")}</select>
+  <span class="spacer"></span><span class="muted">${list.length} constat(s)</span></div>
+  <div class="card tbl">${list.map(findingRow).join("")||'<div class="empty">Aucun constat 🎉</div>'}</div>`;
+}
+function visualsView(){
+  const d=S.data; const by={};
+  d.visuals.forEach(v=>{ const k=v.report+" › "+v.page+(v.page_hidden?" (masquée)":""); (by[k]=by[k]||[]).push(v); });
+  return `<h1>Visuels</h1><p class="sub">Matrice d'utilisation : les champs du modèle utilisés par chaque visuel (y compris filtres, tris et mise en forme conditionnelle).</p>
+  ${Object.entries(by).map(([k,vs])=>`<h2 style="margin-top:20px">${esc(k)}</h2><div class="grid g2">${vs.map(v=>`<div class="card vis">
+     <div class="row"><b>${esc(v.title)}</b><span class="badge">${esc(v.type||"?")}</span>${v.broken?'<span class="badge err">cassé</span>':""}</div>
+     <div class="chips">${v.uses.map(u=>`<span class="badge">${objLink(u)}</span>`).join("")||'<span class="muted">aucun champ</span>'}</div></div>`).join("")}</div>`).join("")||'<div class="empty">Aucun visuel.</div>'}`;
+}
+
+/* ---------------- optimisation ---------------- */
+function candidates(){
+  const d=S.data, groups={};
+  const deadTables = new Set(d.objects.filter(o=>o.kind==="table"&&!o.used).map(o=>o.name));
+  d.objects.filter(o=>!o.used && KIND_ORDER.includes(o.kind) && !(o.kind!=="table" && deadTables.has(o.table)))
+   .filter(o=>!(o.kind==="table" && (o.name.startsWith("LocalDateTable_")||o.name.startsWith("DateTableTemplate_")))).forEach(o=>{
+    (groups[o.kind]=groups[o.kind]||[]).push(o);
+  });
+  return groups;
+}
+function toggleSel(set, id, on){ on?S.sel[set].add(id):S.sel[set].delete(id); render(); }
+function toggleGroup(set, ids, on){ ids.forEach(id=>on?S.sel[set].add(id):S.sel[set].delete(id)); render(); }
+function optimize(){
+  const d=S.data;
+  if(!d.cleanup_supported) return `<h1>Optimisation</h1><div class="banner warn">L'optimisation automatique nécessite un projet PBIP au format TMDL. Dans Power BI Desktop : Fichier › Options › Fonctionnalités en préversion › « Stocker le modèle sémantique au format TMDL », puis réenregistre le projet.</div>`;
+  const groups=candidates();
+  const hideIds = d.default_selection.hide;
+  const fresh = S.preview && S.previewKey===selKey();
+  const nsel = S.sel.delete.size + S.sel.hide.size;
+  const res = S.result;
+  return `<h1>Optimisation</h1><p class="sub">Choisis ce qu'il faut supprimer ou masquer, lance un aperçu sans écriture, puis applique. Une sauvegarde est faite automatiquement.</p>
+  ${res?resultPanel(res):""}
+  <div class="grid" style="grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start">
+   <div>
+    ${KIND_ORDER.filter(k=>groups[k]).map(k=>groupBox("delete",k,KIND_PLURAL[k]+" à supprimer",groups[k])).join("")}
+    ${hideIds.length?groupBox("hide","hide","Clés étrangères à masquer",hideIds.map(id=>d.objects.find(o=>o.id===id)).filter(Boolean)):""}
+    ${!Object.keys(groups).length&&!hideIds.length?'<div class="card empty">Rien à optimiser : aucun objet inutilisé 🎉</div>':""}
+   </div>
+   <div style="position:sticky;top:76px">
+    <div class="card">
+      <h2>Plan</h2>
+      <div class="row mb"><span class="badge pri">${S.sel.delete.size} à supprimer</span><span class="badge info">${S.sel.hide.size} à masquer</span></div>
+      <label class="row mb" style="gap:8px;cursor:pointer"><input type="checkbox" ${S.removePq?"checked":""} onchange="S.removePq=this.checked;render()"> Retirer aussi les colonnes supprimées dans Power Query <span class="muted" style="font-size:12px">(gain mémoire réel)</span></label>
+      <div class="row">
+        <button class="btn" onclick="runPreview()" ${nsel?"":"disabled"}>👁 Aperçu sans écriture</button>
+        <button class="btn primary" onclick="confirmExecute()" ${fresh&&S.preview.validation.ok&&S.preview.plan.actions.length?"":"disabled"} title="Fais d'abord un aperçu">✦ Lancer l'optimisation</button>
+      </div>
+      ${!fresh&&nsel?'<p class="muted" style="font-size:12.5px;margin:10px 0 0">Fais un aperçu pour vérifier l\'impact avant de lancer.</p>':""}
+    </div>
+    <div id="preview-anchor"></div>
+    ${fresh?previewPanel(S.preview):""}
+   </div>
+  </div>`;
+}
+function groupBox(set, key, title, items){
+  const ids=items.map(o=>o.id), nOn=ids.filter(id=>S.sel[set].has(id)).length;
+  const open = S.open[key]!==false;
+  return `<div class="card tbl group"><div class="group-h" onclick="S.open['${key}']=${!open};render()">
+     <input type="checkbox" ${nOn===ids.length?"checked":""} onclick="event.stopPropagation()" onchange='toggleGroup("${set}",${JSON.stringify(ids)},this.checked)'>
+     <span class="t">${esc(title)}</span><span class="badge">${nOn}/${ids.length}</span><span class="spacer"></span><span class="muted">${open?"▾":"▸"}</span></div>
+     ${open?`<div class="items">${items.map(o=>`<label class="item"><input type="checkbox" ${S.sel[set].has(o.id)?"checked":""} onchange='toggleSel("${set}",${JSON.stringify(o.id)},this.checked)'>
+       <span style="flex:1;min-width:0"><span class="name">${esc(o.label)}</span> ${o.calculated?'<span class="badge pri">calculé</span>':""} ${o.hidden?'<span class="badge">masqué</span>':""}</span>
+       <span class="link" style="font-size:12px" onclick='event.preventDefault();openObj(${JSON.stringify(o.id)})'>détails</span></label>`).join("")}</div>`:""}
+   </div>`;
+}
+function cmp(label, b, a){ return `<div><div class="muted" style="font-size:12px;font-weight:600">${label}</div><div class="compare"><div class="big">${b}</div><div class="arrow">→</div><div class="big" style="color:var(--ok)">${a}</div></div></div>`; }
+function beforeAfter(p){
+  if(!p.before) return "";
+  const b=p.before, a=p.after;
+  const cnt=(x,k)=>x.objects[k]?.total??0;
+  return `<div class="grid" style="grid-template-columns:repeat(2,1fr);margin:14px 0">
+    ${cmp("Score de santé", b.health.score, a.health.score)}
+    ${cmp("Mesures", cnt(b,"measure"), cnt(a,"measure"))}
+    ${cmp("Colonnes", cnt(b,"column"), cnt(a,"column"))}
+    ${cmp("Tables", cnt(b,"table"), cnt(a,"table"))}
+  </div>`;
+}
+function actionList(p){
+  const acts=p.plan.actions;
+  return `<details ${acts.length<=15?"open":""}><summary style="cursor:pointer;font-weight:700;margin:10px 0">${acts.length} action(s)</summary>
+    <div style="max-height:260px;overflow:auto">${acts.map(a=>`<div class="row" style="gap:8px;padding:4px 0;font-size:13px;flex-wrap:nowrap">
+      <span class="badge ${a.action==="delete"?"err":"info"}">${a.action==="delete"?"supprimer":"masquer"}</span>
+      <span style="flex:1;min-width:0">${esc(a.label)} <span class="muted">(${esc(S.data.kinds[a.kind]||a.kind)})</span></span>
+      ${a.reason==="cascade"?`<span class="badge warn" title="Dépend de ${esc(lbl(a.cascade_from))}">en cascade</span>`:""}</div>`).join("")}</div></details>
+    ${p.plan.blocked.length?`<details open><summary style="cursor:pointer;font-weight:700;margin:10px 0;color:var(--warn)">${p.plan.blocked.length} objet(s) bloqué(s)</summary>${p.plan.blocked.map(b=>`<div style="font-size:13px;padding:3px 0">${esc(b.label)} — <span class="muted">${esc(b.reason)}</span></div>`).join("")}</details>`:""}
+    ${(p.log?.warnings||[]).map(w=>`<div class="banner warn" style="margin-top:8px;font-size:13px">⚠ ${esc(w)}</div>`).join("")}
+    ${p.plan.notes.map(n=>`<div class="banner info" style="margin-top:8px;font-size:13px;font-weight:500">ℹ ${esc(n)}</div>`).join("")}`;
+}
+function previewPanel(p){
+  const v=p.validation;
+  return `<div class="card" style="margin-top:16px"><h2>Aperçu (aucun fichier modifié)</h2>
+    ${v.ok?'<div class="banner ok">✓ Vérification réussie : aucun visuel ni calcul cassé.</div>':`<div class="banner err">✕ Le plan casserait le projet :<br>${v.problems.map(esc).join("<br>")}</div>`}
+    ${beforeAfter(p)}${actionList(p)}
+    ${p.log?`<details><summary style="cursor:pointer;font-weight:700;margin:10px 0">Fichiers concernés</summary><div class="mono" style="font-size:12px">${[...p.log.files_modified.map(f=>"✎ "+f),...p.log.files_deleted.map(f=>"🗑 "+f)].map(esc).join("<br>")}</div></details>`:""}
+  </div>`;
+}
+function resultPanel(r){
+  if(r.rolled_back) return `<div class="card mb"><div class="banner err">✕ La vérification a échoué : le projet a été restauré automatiquement depuis la sauvegarde.<br>${(r.validation.problems||[]).map(esc).join("<br>")}</div></div>`;
+  if(!r.plan.actions.length) return `<div class="card mb"><div class="banner info">Aucune action à appliquer.</div></div>`;
+  return `<div class="card mb"><div class="banner ok">✓ Optimisation terminée et vérifiée. Ouvre le .pbip dans Power BI Desktop puis lance « Actualiser ».</div>
+    ${beforeAfter(r)}
+    <div class="row" style="margin-top:6px"><span class="muted" style="font-size:13px">Sauvegarde : <span class="mono">${esc(r.backup)}</span></span><span class="spacer"></span>
+    <button class="btn" onclick='askRestore(${JSON.stringify(r.backup)})'>⟲ Annuler (restaurer)</button></div>
+    ${actionList(r)}</div>`;
+}
+function backupsView(){
+  const b=S.data.backups;
+  return `<h1>Sauvegardes</h1><p class="sub">Créées automatiquement avant chaque optimisation, à côté du projet, dans le dossier <span class="mono">_pbicleaner_backups</span>.</p>
+  <div class="card tbl">${b.length?b.map(x=>`<div class="finding"><div class="ficon info">⟲</div><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="mono muted" style="font-size:12px;word-break:break-all">${esc(x.path)}</div></div><button class="btn" onclick='askRestore(${JSON.stringify(x.path)})'>Restaurer</button></div>`).join(""):'<div class="empty">Aucune sauvegarde pour ce projet.</div>'}</div>`;
+}
+function bindAfterRender(){ document.onkeydown = e => { if(e.key==="Escape"){ closeDrawer(); closeModal(); } }; }
+
+(async function init(){
+  initTheme();
+  try{ S.state = await api("/api/state"); }catch(e){ S.state={recent:[],dialogs:false}; }
+  render();
+})();
+</script>
+</body>
+</html>

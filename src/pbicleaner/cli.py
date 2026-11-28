@@ -53,7 +53,16 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("object", help="node id, e.g. \"measure:Sales[Total Sales]\"")
     w.add_argument("--report", action="append", default=[])
 
+    u = sub.add_parser("ui", help="ouvrir l'application visuelle dans le navigateur")
+    u.add_argument("--port", type=int, default=8765)
+    u.add_argument("--no-browser", action="store_true")
+
     args = p.parse_args(argv)
+    if args.cmd == "ui":
+        from .web.server import serve
+
+        serve(args.port, not args.no_browser)
+        return 0
     if not Path(args.path).exists():
         print(f"Chemin introuvable : {args.path}\n"
               "Indique le chemin d'un .pbip, d'un dossier de projet, d'un *.SemanticModel, "

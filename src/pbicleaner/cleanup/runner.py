@@ -1,0 +1,179 @@
+"""Orchestration: backup -> plan -> (dry-run | execute) -> validation -> rollback if needed."""
+from __future__ import annotations
+
+import os
+import shutil
+import tempfile
+from datetime import datetime
+from pathlib import Path
+from typing import Optional
+
+from ..analysis.analyzer import AnalysisOptions, AnalysisResult, analyze
+from ..model import graph as g
+from .executor import Executor
+from .planner import Plan, build_plan
+
+_SKIP = {"cache.abf"}  # Power BI Desktop data cache: large and regenerated
+
+
+def _project_dirs(result: AnalysisResult) -> tuple[Path, dict[str, Path]]:
+    model = result.project.model
+    sm_dir = Path(model.root_path).parent
+    reports = {r.name: Path(r.root_path) for r in result.project.reports if r.root_path and Path(r.root_path).is_dir()}
+    return sm_dir, reports
+
+
+def _common_root(paths: list[Path]) -> Path:
+    return Path(os.path.commonpath([str(p.resolve()) for p in paths]))
+
+
+def _copy_tree(src: Path, dst: Path) -> None:
+    shutil.copytree(src, dst, ignore=lambda d, names: [n for n in names if n in _SKIP], dirs_exist_ok=True)
+
+
+def create_backup(result: AnalysisResult, input_path: Path) -> Path:
+    sm_dir, reports = _project_dirs(result)
+    dirs = [sm_dir, *reports.values()]
+    root = _common_root(dirs + ([input_path] if input_path.is_file() else []))
+    if root in dirs:
+        root = root.parent
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    dest = root / "_pbicleaner_backups" / f"{sm_dir.name.removesuffix('.SemanticModel')}_{stamp}"
+    for d in dirs:
+        _copy_tree(d, dest / d.resolve().relative_to(root))
+    if input_path.is_file():
+        shutil.copy2(input_path, dest / input_path.resolve().relative_to(root))
+    (dest / "LISEZMOI.txt").write_text(
+        "Sauvegarde automatique créée par pbicleaner avant optimisation.\n"
+        f"Date : {stamp}\nDossier d'origine : {root}\n"
+        "Pour restaurer : utiliser le bouton « Restaurer » de l'application, ou recopier ces dossiers "
+        "à leur emplacement d'origine.\n",
+        encoding="utf-8",
+    )
+    return dest
+
+
+def restore_backup(backup: Path, root: Path) -> list[str]:
+    """Put back every file of the backup; remove files created since (except Desktop cache)."""
+    restored = []
+    for top in [p for p in backup.iterdir() if p.is_dir()]:
+        target = root / top.name
+        if target.exists():
+            for f in target.rglob("*"):
+                if f.is_file() and f.name not in _SKIP and not (backup / f.relative_to(root)).exists():
+                    f.unlink()
+        _copy_tree(top, target)
+        restored.append(str(target))
+    for f in backup.iterdir():
+        if f.is_file() and f.name != "LISEZMOI.txt":
+            shutil.copy2(f, root / f.name)
+    return restored
+
+
+def _key(f) -> tuple:
+    return (f.rule, f.object_id or "", f.message)
+
+
+def validate(before: AnalysisResult, after: AnalysisResult, plan: Plan) -> dict:
+    """Checks that nothing that worked before is broken after the cleanup."""
+    problems: list[str] = []
+    bad_rules = {"BROKEN_REFERENCE", "UNRESOLVED_DAX_REFERENCE"}
+    before_bad = {_key(f) for f in before.findings if f.rule in bad_rules}
+    for f in after.findings:
+        if f.rule in bad_rules and _key(f) not in before_bad:
+            problems.append(f"nouvelle référence cassée : {f.object_id} – {f.message}")
+    model_after = after.project.model
+    if model_after is None:
+        problems.append("le modèle ne se charge plus")
+    else:
+        for w in model_after.warnings:
+            problems.append(f"TMDL invalide : {w}")
+    deleted = plan.ids("delete")
+    for nid, info in before.usage.usage.items():
+        if info.used and nid not in deleted and nid not in after.graph.nodes:
+            problems.append(f"objet utilisé disparu : {nid}")
+    for nid in deleted:
+        if nid in after.graph.nodes:
+            problems.append(f"objet non supprimé : {nid}")
+    return {"ok": not problems, "problems": problems}
+
+
+def _summary_diff(before: AnalysisResult, after: AnalysisResult) -> dict:
+    b, a = before.summary(), after.summary()
+    return {
+        "before": {"objects": b["objects"], "health": b["health"], "findings": b["findings"]},
+        "after": {"objects": a["objects"], "health": a["health"], "findings": a["findings"]},
+    }
+
+
+def _run_on(result: AnalysisResult, plan: Plan, sm_dir: Path, reports: dict[str, Path], remove_pq: bool):
+    return Executor(result, plan, sm_dir, reports, remove_pq).run()
+
+
+def preview(path: str | Path, delete: list[str], hide: Optional[list[str]] = None,
+            extra_reports: Optional[list] = None, options: Optional[AnalysisOptions] = None,
+            remove_in_power_query: bool = True) -> dict:
+    """Dry-run: apply the plan on a temporary copy and analyse the result. Nothing is written."""
+    path = Path(path).resolve()
+    before = analyze(path, extra_reports, options)
+    plan = build_plan(before, delete, hide)
+    out = {"plan": plan.to_dict(), "dry_run": True}
+    if not plan.actions:
+        out.update({"validation": {"ok": True, "problems": []}, "log": None})
+        return out
+    sm_dir, reports = _project_dirs(before)
+    dirs = [sm_dir, *reports.values()]
+    root = _common_root(dirs + ([path] if path.is_file() else []))
+    if root in dirs:
+        root = root.parent
+    with tempfile.TemporaryDirectory(prefix="pbicleaner_preview_") as tmp:
+        tmp = Path(tmp)
+        for d in dirs:
+            _copy_tree(d, tmp / d.resolve().relative_to(root))
+        if path.is_file():
+            shutil.copy2(path, tmp / path.relative_to(root))
+        t_sm = tmp / sm_dir.resolve().relative_to(root)
+        t_reports = {k: tmp / v.resolve().relative_to(root) for k, v in reports.items()}
+        # the analysis spans refer to sm_dir: re-root them on the copy
+        log = _run_on(before, plan, t_sm, t_reports, remove_in_power_query)
+        t_input = tmp / path.relative_to(root)
+        t_extra = [tmp / Path(r).resolve().relative_to(root) for r in (extra_reports or [])]
+        after = analyze(t_input, t_extra, options)
+        out["validation"] = validate(before, after, plan)
+        out["log"] = log.to_dict()
+        out["log"]["files_modified"] = [str(Path(f).relative_to(tmp)) for f in log.files_modified]
+        out["log"]["files_deleted"] = [str(Path(f).relative_to(tmp)) for f in log.files_deleted]
+        out.update(_summary_diff(before, after))
+    return out
+
+
+def execute(path: str | Path, delete: list[str], hide: Optional[list[str]] = None,
+            extra_reports: Optional[list] = None, options: Optional[AnalysisOptions] = None,
+            remove_in_power_query: bool = True) -> dict:
+    """Real run: backup, apply, validate; automatic rollback if validation fails."""
+    path = Path(path).resolve()
+    before = analyze(path, extra_reports, options)
+    plan = build_plan(before, delete, hide)
+    out = {"plan": plan.to_dict(), "dry_run": False}
+    if not plan.actions:
+        out.update({"validation": {"ok": True, "problems": []}, "backup": None, "log": None})
+        return out
+    backup = create_backup(before, path)
+    out["backup"] = str(backup)
+    sm_dir, reports = _project_dirs(before)
+    try:
+        log = _run_on(before, plan, sm_dir, reports, remove_in_power_query)
+        after = analyze(path, extra_reports, options)
+        validation = validate(before, after, plan)
+    except Exception as exc:  # noqa: BLE001 – any failure must trigger the rollback
+        log, after, validation = None, None, {"ok": False, "problems": [f"erreur pendant l'exécution : {exc}"]}
+    out["validation"] = validation
+    out["log"] = log.to_dict() if log else None
+    if not validation["ok"]:
+        root = backup.parent.parent
+        restore_backup(backup, root)
+        out["rolled_back"] = True
+        return out
+    out["rolled_back"] = False
+    out.update(_summary_diff(before, after))
+    return out

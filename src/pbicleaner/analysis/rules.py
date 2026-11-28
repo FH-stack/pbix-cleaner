@@ -40,8 +40,8 @@ def run_rules(model: SemanticModel, build: BuildResult, usage: UsageResult) -> l
         f.append(Finding(
             "BROKEN_REFERENCE" if d.severity == ERROR else "UNRESOLVED_DAX_REFERENCE",
             d.severity, "broken", d.source, f"{d.reference}: {d.message}",
-            "Fix or remove the reference; the object will fail at query time."
-            if d.severity == ERROR else "Check whether this is a virtual column or a typo.",
+            "Corriger ou supprimer la référence : l'objet échouera à l'exécution."
+            if d.severity == ERROR else "Vérifier s'il s'agit d'une colonne virtuelle ou d'une faute de frappe.",
         ))
 
     # ---- unused objects ----------------------------------------------------
@@ -54,8 +54,8 @@ def run_rules(model: SemanticModel, build: BuildResult, usage: UsageResult) -> l
                 continue  # covered by AUTO_DATE_TIME (cannot be deleted individually)
             f.append(Finding(
                 "UNUSED_TABLE", WARNING, "unused", tid,
-                f"Table '{t.name}' is not used by any visual, filter, bookmark, measure, RLS or needed relationship.",
-                "Delete the table (and its relationships) after checking other reports on this model.",
+                f"La table '{t.name}' n'est utilisée par aucun visuel, filtre, signet, mesure, rôle RLS ni relation nécessaire.",
+                "Supprimer la table (et ses relations) après avoir vérifié les autres rapports branchés sur ce modèle.",
                 "delete",
             ))
     for t in model.tables.values():
@@ -65,35 +65,35 @@ def run_rules(model: SemanticModel, build: BuildResult, usage: UsageResult) -> l
             mid = g.measure_id(t.name, ms.name)
             if not used(mid):
                 f.append(Finding("UNUSED_MEASURE", WARNING, "unused", mid,
-                                 f"Measure [{ms.name}] is never used.",
-                                 "Delete the measure.", "delete"))
+                                 f"La mesure [{ms.name}] n'est jamais utilisée.",
+                                 "Supprimer la mesure.", "delete"))
         for c in t.columns.values():
             cid = g.column_id(t.name, c.name)
             if not used(cid):
-                kind = "calculated column" if c.is_calculated else "column"
+                kind = "colonne calculée" if c.is_calculated else "colonne"
                 f.append(Finding("UNUSED_COLUMN", WARNING, "unused", cid,
-                                 f"{kind.capitalize()} '{t.name}'[{c.name}] is never used.",
-                                 "Delete it (for imported columns, remove it in Power Query to save memory and refresh time).",
+                                 f"{kind.capitalize()} '{t.name}'[{c.name}] jamais utilisée.",
+                                 "La supprimer (pour une colonne importée, la retirer aussi dans Power Query pour gagner mémoire et temps d'actualisation).",
                                  "delete"))
         for h in t.hierarchies.values():
             hid = g.hierarchy_id(t.name, h.name)
             if not used(hid):
                 f.append(Finding("UNUSED_HIERARCHY", INFO, "unused", hid,
-                                 f"Hierarchy '{t.name}'[{h.name}] is never used.", "Delete the hierarchy.", "delete"))
+                                 f"La hiérarchie '{t.name}'[{h.name}] n'est jamais utilisée.", "Supprimer la hiérarchie.", "delete"))
     for r in model.relationships:
         rid = f"{g.RELATIONSHIP}:{r.name}"
         if rid not in usage.needed_relationships:
-            why = "inactive and never activated with USERELATIONSHIP" if not r.is_active else "links an unused table"
+            why = "inactive et jamais activée par USERELATIONSHIP" if not r.is_active else "relie une table inutilisée"
             f.append(Finding("UNUSED_RELATIONSHIP", WARNING if not r.is_active else INFO, "unused", rid,
-                             f"Relationship {graph.nodes[rid].attrs['from']} -> {graph.nodes[rid].attrs['to']} is {why}.",
-                             "Delete the relationship.", "delete"))
+                             f"La relation {graph.nodes[rid].attrs['from']} -> {graph.nodes[rid].attrs['to']} est {why}.",
+                             "Supprimer la relation.", "delete"))
     for e in model.expressions.values():
         eid = f"{g.EXPRESSION}:{e.name}"
         if not used(eid):
-            label = "Parameter" if e.is_parameter else "Power Query query"
+            label = "Le paramètre" if e.is_parameter else "La requête Power Query"
             f.append(Finding("UNUSED_QUERY", INFO, "unused", eid,
-                             f"{label} '{e.name}' is not referenced by any loaded table.",
-                             "Delete it, or keep it if it is used for refresh configuration / deployment pipelines.",
+                             f"{label} '{e.name}' n'est référencé(e) par aucune table chargée.",
+                             "La supprimer, ou la conserver si elle sert à la configuration d'actualisation ou aux pipelines de déploiement.",
                              "review" if e.is_parameter else "delete"))
     # queries that only feed unused tables become unused once those tables are removed
     from_used = graph.reachable([g.table_id(t) for t in model.tables if used(g.table_id(t))], follow={g.E_M_REF})
@@ -101,58 +101,58 @@ def run_rules(model: SemanticModel, build: BuildResult, usage: UsageResult) -> l
         eid = f"{g.EXPRESSION}:{e.name}"
         if used(eid) and eid not in from_used:
             f.append(Finding("QUERY_FEEDS_UNUSED_TABLES", INFO, "unused", eid,
-                             f"Power Query query '{e.name}' only feeds unused tables.",
-                             "It can be removed together with those tables.", "delete"))
+                             f"La requête Power Query '{e.name}' n'alimente que des tables inutilisées.",
+                             "Elle peut être supprimée avec ces tables.", "delete"))
     for fn in model.functions.values():
         fid = f"{g.FUNCTION}:{fn.name}"
         if not used(fid):
             f.append(Finding("UNUSED_FUNCTION", INFO, "unused", fid,
-                             f"DAX function '{fn.name}' is never called.", "Delete it.", "delete"))
+                             f"La fonction DAX '{fn.name}' n'est jamais appelée.", "La supprimer.", "delete"))
 
     # ---- modeling / performance -------------------------------------------
     autodates = [t.name for t in model.tables.values() if t.is_auto_date_table]
     if autodates:
         f.append(Finding("AUTO_DATE_TIME", WARNING, "performance", None,
-                         f"Auto date/time is enabled ({len(autodates)} hidden date tables).",
-                         "Disable 'Auto date/time' and use a dedicated, marked date table."))
+                         f"L'option Date/heure automatique est activée ({len(autodates)} tables de dates cachées).",
+                         "Désactiver « Date/heure automatique » et utiliser une table de dates dédiée et marquée."))
     for r in model.relationships:
         rid = f"{g.RELATIONSHIP}:{r.name}"
         if r.cross_filtering == "bothDirections":
             f.append(Finding("BIDIRECTIONAL_RELATIONSHIP", WARNING, "modeling", rid,
-                             f"Relationship '{r.from_table}' <-> '{r.to_table}' filters in both directions.",
-                             "Prefer single direction; use CROSSFILTER() inside the measures that need it."))
+                             f"La relation '{r.from_table}' <-> '{r.to_table}' filtre dans les deux sens.",
+                             "Préférer un seul sens ; utiliser CROSSFILTER() dans les mesures qui en ont besoin."))
         if r.is_many_to_many:
             f.append(Finding("MANY_TO_MANY_RELATIONSHIP", INFO, "modeling", rid,
-                             f"Many-to-many relationship between '{r.from_table}' and '{r.to_table}'.",
-                             "Check that it is intended; a bridge table is often clearer."))
+                             f"Relation plusieurs-à-plusieurs entre '{r.from_table}' et '{r.to_table}'.",
+                             "Vérifier qu'elle est voulue ; une table pont est souvent plus claire."))
         fc = model.find_column(r.from_table, r.from_column)
         if fc and not fc.is_hidden and used(g.column_id(fc.table, fc.name)) and not model.find_table(r.from_table).is_hidden and r.from_cardinality == "many":
             f.append(Finding("VISIBLE_FOREIGN_KEY", INFO, "modeling", g.column_id(fc.table, fc.name),
-                             f"Foreign key '{fc.table}'[{fc.name}] is visible.",
-                             "Hide foreign keys so report authors use the dimension columns.", cleanup_action="hide"))
+                             f"La clé étrangère '{fc.table}'[{fc.name}] est visible.",
+                             "Masquer les clés étrangères pour que les auteurs utilisent les colonnes des dimensions.", cleanup_action="hide"))
     for t in model.tables.values():
         for c in t.columns.values():
             cid = g.column_id(t.name, c.name)
             if c.is_calculated and used(cid) and not t.is_calculated:
                 f.append(Finding("CALCULATED_COLUMN", INFO, "performance", cid,
-                                 f"'{t.name}'[{c.name}] is a calculated column.",
-                                 "Consider computing it in Power Query / the source for better compression."))
+                                 f"'{t.name}'[{c.name}] est une colonne calculée.",
+                                 "Envisager de la calculer dans Power Query ou à la source pour une meilleure compression."))
             if (not model.discourage_implicit_measures and not c.is_hidden
                     and (c.data_type or "").lower() in _NUMERIC
                     and (c.summarize_by or "sum").lower() not in ("none",)
                     and used(cid) and any(e.kind == g.E_VISUAL_FIELD for e in graph.in_edges(cid))):
                 f.append(Finding("IMPLICIT_MEASURE", INFO, "modeling", cid,
-                                 f"Numeric column '{t.name}'[{c.name}] is used directly in visuals (implicit measure).",
-                                 "Create an explicit measure and set summarizeBy to none."))
+                                 f"La colonne numérique '{t.name}'[{c.name}] est utilisée directement dans des visuels (mesure implicite).",
+                                 "Créer une mesure explicite et régler la synthèse par défaut sur « Ne pas synthétiser »."))
         for ms in t.measures.values():
             mid = g.measure_id(t.name, ms.name)
             if not ms.format_string and not ms.format_string_expression and used(mid):
                 f.append(Finding("MEASURE_WITHOUT_FORMAT", INFO, "modeling", mid,
-                                 f"Measure [{ms.name}] has no format string.", "Set a format string."))
+                                 f"La mesure [{ms.name}] n'a pas de format.", "Définir un format d'affichage."))
             if re.search(r"\bIFERROR\s*\(|\bISERROR\s*\(", ms.expression, re.I):
                 f.append(Finding("DAX_IFERROR", INFO, "dax", mid,
-                                 f"Measure [{ms.name}] uses IFERROR/ISERROR.",
-                                 "Prefer DIVIDE() or explicit checks; error handling disables optimisations."))
+                                 f"La mesure [{ms.name}] utilise IFERROR/ISERROR.",
+                                 "Préférer DIVIDE() ou des tests explicites : la gestion d'erreur désactive des optimisations du moteur."))
 
     # ---- DAX style ---------------------------------------------------------
     grouped: dict[tuple[str, str], list[str]] = {}
@@ -161,18 +161,18 @@ def run_rules(model: SemanticModel, build: BuildResult, usage: UsageResult) -> l
     for (src, issue), refs in grouped.items():
         if issue == "column_reference_unqualified":
             f.append(Finding("DAX_UNQUALIFIED_COLUMN", INFO, "dax", src,
-                             f"Column references without table name: {', '.join(sorted(set(refs)))}.",
-                             "Always write 'Table'[Column] for columns."))
+                             f"Références de colonnes sans nom de table : {', '.join(sorted(set(refs)))}.",
+                             "Toujours écrire 'Table'[Colonne] pour les colonnes."))
         elif issue == "measure_reference_qualified":
             f.append(Finding("DAX_QUALIFIED_MEASURE", INFO, "dax", src,
-                             f"Measure references prefixed with a table: {', '.join(sorted(set(refs)))}.",
-                             "Write [Measure] without the table name."))
+                             f"Références de mesures préfixées par une table : {', '.join(sorted(set(refs)))}.",
+                             "Écrire [Mesure] sans nom de table."))
 
     # ---- security ------------------------------------------------------------
     for role in model.roles:
         if not role.table_permissions:
             f.append(Finding("EMPTY_ROLE", INFO, "security", f"{g.ROLE}:{role.name}",
-                             f"Role '{role.name}' has no table permission.", "Remove it or add a filter."))
+                             f"Le rôle '{role.name}' n'a aucune permission de table.", "Le supprimer ou lui ajouter un filtre."))
     return f
 
 

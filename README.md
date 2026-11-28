@@ -2,7 +2,22 @@
 
 Outil local d'audit (puis d'export et de nettoyage) de projets Power BI, inspiré de Measure Killer. La priorité va aux projets **PBIP / TMDL**.
 
-> Statut : **v0.1 = module d'analyse et de dépendances**. L'export HTML/Excel et le nettoyage arrivent aux étapes suivantes (voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+> Statut : **v0.2** = analyse des dépendances + **application visuelle** + **optimisation sécurisée** (sauvegarde, aperçu sans écriture, vérification et restauration automatique). L'export HTML/Excel arrive ensuite (voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+
+## Application visuelle (recommandé)
+
+Sous Windows, double-clique sur **`Lancer pbicleaner.bat`**. La première fois, il installe l'outil. Ensuite, il ouvre l'application dans le navigateur (http://127.0.0.1:8765). Garde la fenêtre noire ouverte pendant l'utilisation.
+
+Équivalent en ligne de commande : `python -m pbicleaner ui`.
+
+L'application permet de :
+1. choisir un fichier `.pbip` (ou un dossier) ;
+2. voir le score de santé, les objets inutilisés, les constats et la matrice d'utilisation des visuels, et cliquer sur un objet pour savoir **pourquoi** il est conservé ;
+3. cocher ce qu'il faut supprimer ou masquer, lancer un **aperçu sans écriture**, puis **optimiser**.
+
+Avant toute écriture, une sauvegarde est créée dans `_pbicleaner_backups`. Si la vérification échoue, le projet est restauré automatiquement. Le bouton « Restaurer » permet aussi d'annuler à la main. **Ferme le projet dans Power BI Desktop avant d'optimiser.**
+
+L'application n'utilise que la bibliothèque standard de Python (aucun exécutable tiers), ce qui la rend compatible avec les postes verrouillés (Device Guard). Si la commande `pbicleaner` est bloquée, utilise `python -m pbicleaner`.
 
 ## Installation
 
