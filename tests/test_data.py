@@ -122,3 +122,27 @@ def test_server_clear_data(project, tmp_path, monkeypatch):
         assert post("/api/analyze", {"path": str(project)})["data"]["has_data"]
     finally:
         httpd.shutdown()
+
+
+def test_clear_live_pbix(tmp_path):
+    from pbicleaner.cleanup.data import clear_live_data
+
+    pbix = tmp_path / "Ventes.pbix"
+    with zipfile.ZipFile(pbix, "w") as z:
+        z.writestr("DataModel", b"y" * 777)
+    calls = []
+    info = {"port": 51234, "pbix": str(pbix), "exe_dir": None}
+    st = data_status(str(pbix), info)
+    assert st["supported"] and st["size"] == 777
+    res = clear_live_data(info, clear=lambda port, exe: calls.append(port))
+    assert calls == [51234] and res["freed"] == 777 and res["live"]
+    assert Path(res["backup"]).is_file() and Path(res["backup"]).parent.name == "_pbicleaner_backups"
+    assert pbix.is_file()  # the .pbix itself only changes when the user saves in Desktop
+    res = clear_live_data(info, backup=False, clear=lambda port, exe: None)
+    assert res["backup"] is None
+
+
+def test_live_clear_script_uses_clearvalues():
+    from pbicleaner.loaders import live
+
+    assert "RefreshType]::ClearValues" in live._PS_CLEAR and "SaveChanges" in live._PS_CLEAR

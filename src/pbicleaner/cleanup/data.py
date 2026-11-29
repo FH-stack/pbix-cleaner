@@ -175,6 +175,20 @@ def clear_project_data(path: str | Path, backup: bool = True) -> dict:
     return out
 
 
+def clear_live_data(live_info: dict, backup: bool = True, clear=None) -> dict:
+    """Empty the model of a .pbix opened in Power BI Desktop. The .pbix on disk only changes
+    when the user saves in Desktop (Save as keeps the original); closing without saving undoes it."""
+    from ..loaders import live
+    from .runner import _live_backup
+
+    pbix = live_info.get("pbix")
+    size = _pbix_data_size(Path(pbix)) if pbix and Path(pbix).is_file() else None
+    copy = _live_backup(pbix) if backup else None
+    (clear or live.clear_data)(live_info["port"], live_info.get("exe_dir"))
+    return {"removed": [pbix] if pbix else [], "freed": size or 0, "backup": str(copy) if copy else None,
+            "live": True}
+
+
 def is_data_backup(backup: Path) -> bool:
     return (backup / MARKER).is_file()
 

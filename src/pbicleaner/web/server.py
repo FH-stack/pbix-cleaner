@@ -21,7 +21,7 @@ from typing import Any
 
 from .. import __version__
 from ..analysis.analyzer import AnalysisOptions, analyze
-from ..cleanup.data import DataError, clear_project_data, data_status, is_data_backup
+from ..cleanup.data import DataError, clear_live_data, clear_project_data, data_status, is_data_backup
 from ..cleanup.runner import execute, preview, restore_backup
 from ..export import default_name, export_html, export_xlsx
 from ..loaders import live
@@ -213,13 +213,20 @@ class Handler(BaseHTTPRequestHandler):
                                    body.get("reports") or [], _options(body), body.get("remove_pq", True)))
             elif route == "/api/clear-data":
                 path = body["path"]
+                info = body.get("live")
                 try:
-                    res = clear_project_data(path, backup=body.get("backup", True))
-                except DataError as exc:
+                    if info and info.get("port"):
+                        res = clear_live_data(info, backup=body.get("backup", True))
+                    else:
+                        res = clear_project_data(path, backup=body.get("backup", True))
+                except (DataError, live.LiveError) as exc:
                     self._json({"error": str(exc)}, 400)
                     return
-                res["status"] = data_status(path)
-                res["backups"] = _backups_for(path)
+                if info:
+                    res["status"] = dict(data_status(path, info), cleared=True, has_data=False)
+                else:
+                    res["status"] = data_status(path)
+                res["backups"] = _backups_for(path, info.get("pbix") if info else None)
                 self._json(res)
             elif route == "/api/restore":
                 b = Path(body["backup"])

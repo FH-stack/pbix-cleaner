@@ -136,6 +136,17 @@ $srv.Disconnect()
 Write-Output "PBIC_OK:$done"
 """
 
+_PS_CLEAR = r"""
+$ErrorActionPreference = 'Stop'
+$srv = New-Object Microsoft.AnalysisServices.Tabular.Server
+$srv.Connect("Data Source=localhost:$port")
+$db = $srv.Databases[0]
+$db.Model.RequestRefresh([Microsoft.AnalysisServices.Tabular.RefreshType]::ClearValues)
+[void]$db.Model.SaveChanges()
+$srv.Disconnect()
+Write-Output "PBIC_OK:1"
+"""
+
 
 def _ps_quote(v: str) -> str:
     return "'" + str(v).replace("'", "''") + "'"
@@ -373,3 +384,11 @@ def apply_changes(port: int, ops: list[dict], exe_dir: Optional[str] = None) -> 
     invalidate(port)
     m = re.search(r"PBIC_OK:(\d+)", out)
     return int(m.group(1)) if m else 0
+
+
+def clear_data(port: int, exe_dir: Optional[str] = None) -> None:
+    """Empty every table of the open model (refresh type ClearValues). The structure is kept;
+    Power BI Desktop writes the empty model to the .pbix when the user saves."""
+    script = _prelude(_tom_dirs(exe_dir), port=str(int(port))) + _PS_LOAD_TOM + _PS_CLEAR
+    _check(*_run_ps(script, timeout=600))
+    invalidate(port)
