@@ -8,8 +8,10 @@ back at the next refresh in Power BI Desktop.
   opens the model empty and asks for a refresh. The file is moved to
   ``_pbicleaner_backups`` (so the change can be undone) unless ``backup=False``.
 * ``.pbit``: a template never contains data.
-* ``.pbix``: the data is the XPress9-compressed ``DataModel`` entry; it is only
-  reachable through Power BI Desktop (see ``loaders/live.py``).
+* ``.pbix``: the data is the XPress9-compressed ``DataModel`` entry. The model
+  definition is only readable through Power BI Desktop (see ``loaders/live.py``),
+  so for a .pbix open there we write a ``.pbit`` copy (template = report +
+  ``DataModelSchema``, no data); the .pbix itself is never modified.
 
 Nothing else is touched: "Enter data" tables keep their rows (they are part of
 the M definition, not of the cache), and calculated tables/columns are
@@ -18,6 +20,7 @@ recomputed by the refresh.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import zipfile
 from datetime import datetime
@@ -175,18 +178,66 @@ def clear_project_data(path: str | Path, backup: bool = True) -> dict:
     return out
 
 
-def clear_live_data(live_info: dict, backup: bool = True, clear=None) -> dict:
-    """Empty the model of a .pbix opened in Power BI Desktop. The .pbix on disk only changes
-    when the user saves in Desktop (Save as keeps the original); closing without saving undoes it."""
+PBIT_DROP = ("DataModel", "SecurityBindings")
+
+
+def pbit_path_for(pbix: Path) -> Path:
+    """`Ventes (sans données).pbit` next to the .pbix, never overwriting an existing file."""
+    base = pbix.with_name(f"{pbix.stem} (sans données).pbit")
+    out, n = base, 2
+    while out.exists():
+        out = base.with_name(f"{pbix.stem} (sans données) {n}.pbit")
+        n += 1
+    return out
+
+
+def _content_types(xml: str) -> str:
+    """Rename the /DataModel part to /DataModelSchema and drop /SecurityBindings."""
+    xml = re.sub(r"<Override[^>]*PartName=\"/SecurityBindings\"[^>]*/>", "", xml)
+    if 'PartName="/DataModelSchema"' not in xml:
+        xml = xml.replace('PartName="/DataModel"', 'PartName="/DataModelSchema"')
+    return xml
+
+
+def write_pbit(pbix: Path | str, schema: dict, out: Path | str | None = None) -> Path:
+    """Build a .pbit (Power BI template: report + model definition, no data) from a .pbix and
+    the model's TMSL database (as read from Power BI Desktop). The .pbix is not modified."""
+    pbix = Path(pbix)
+    out = Path(out) if out else pbit_path_for(pbix)
+    tmp = out.with_name(out.name + ".tmp")
+    try:
+        with zipfile.ZipFile(pbix) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst:
+            for info in src.infolist():
+                if info.filename in PBIT_DROP or info.filename == "DataModelSchema":
+                    continue
+                data = src.read(info.filename)
+                if info.filename == "[Content_Types].xml":
+                    data = _content_types(data.decode("utf-8-sig")).encode("utf-8")
+                dst.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED)
+            dst.writestr("DataModelSchema", json.dumps(schema, ensure_ascii=False, indent=2).encode("utf-16-le"))
+        tmp.replace(out)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+    return out
+
+
+def pbit_from_live(live_info: dict, fetch=None) -> dict:
+    """Write a data-free .pbit next to a .pbix opened in Power BI Desktop (read-only for Desktop)."""
     from ..loaders import live
-    from .runner import _live_backup
 
     pbix = live_info.get("pbix")
-    size = _pbix_data_size(Path(pbix)) if pbix and Path(pbix).is_file() else None
-    copy = _live_backup(pbix) if backup else None
-    (clear or live.clear_data)(live_info["port"], live_info.get("exe_dir"))
-    return {"removed": [pbix] if pbix else [], "freed": size or 0, "backup": str(copy) if copy else None,
-            "live": True}
+    if not pbix or not Path(pbix).is_file():
+        raise DataError("Fichier .pbix introuvable : ouvre-le dans pbicleaner par son chemin (.pbix) "
+                        "pour que le rapport soit repris dans le .pbit.")
+    if fetch is None:
+        bim, _ = live.fetch_model(live_info["port"], live_info.get("exe_dir"), use_cache=False)
+    else:
+        bim = fetch(live_info["port"], live_info.get("exe_dir"))
+    out = write_pbit(pbix, bim)
+    size = _pbix_data_size(Path(pbix)) or 0
+    return {"pbit": str(out), "size": out.stat().st_size, "pbix_size": Path(pbix).stat().st_size,
+            "freed": size, "removed": [], "backup": None, "live": True}
 
 
 def is_data_backup(backup: Path) -> bool:

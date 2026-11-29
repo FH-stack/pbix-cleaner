@@ -38,7 +38,7 @@ En ligne de commande : `python -m pbicleaner desktop` liste les fichiers ouverts
 Onglet **Données** de l'application : retire les données importées d'un projet et garde tout le reste (requêtes Power Query, tables, mesures, relations, rapport). Le projet devient léger, à partager ou à archiver ; à la prochaine ouverture dans Power BI Desktop le modèle est vide, **Actualiser** recharge les données depuis les sources.
 
 - **.pbip** : le fichier `*.SemanticModel/.pbi/cache.abf` est retiré. Par défaut il est déplacé dans `_pbicleaner_backups` (bouton « Restaurer » pour annuler) ; décoche l'option pour le supprimer définitivement. Ferme le projet dans Power BI Desktop avant.
-- **.pbix ouvert dans Power BI Desktop** : le modèle ouvert est vidé (actualisation « ClearValues »), puis **Fichier › Enregistrer sous** un nouveau nom donne un .pbix léger et garde l'original ; fermer sans enregistrer annule. Une copie du .pbix est faite avant dans `_pbicleaner_backups` (option). Même limite PowerShell que la lecture d'un .pbix ; pas encore testé sur un vrai poste Windows.
+- **.pbix ouvert dans Power BI Desktop** : pbicleaner écrit à côté une copie `Ventes (sans données).pbit` (modèle Power BI : rapport + définition du modèle, sans données). Le .pbix d'origine n'est pas modifié. Même limite PowerShell que la lecture d'un .pbix ; pas encore testé sur un vrai poste Windows. Un .pbix fermé ne peut pas être traité (son modèle compressé n'est lisible que par Power BI Desktop).
 - **.pbit** : un modèle ne contient jamais de données.
 - Les tables saisies à la main (« Entrer des données ») gardent leurs lignes : elles font partie de la définition du modèle.
 

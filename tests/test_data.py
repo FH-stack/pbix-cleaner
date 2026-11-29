@@ -124,25 +124,57 @@ def test_server_clear_data(project, tmp_path, monkeypatch):
         httpd.shutdown()
 
 
-def test_clear_live_pbix(tmp_path):
-    from pbicleaner.cleanup.data import clear_live_data
+CT = ('<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+      '<Default Extension="json" ContentType="" /><Override PartName="/Version" ContentType="" />'
+      '<Override PartName="/DataModel" ContentType="" /><Override PartName="/SecurityBindings" ContentType="" />'
+      '<Override PartName="/Report/Layout" ContentType="" /></Types>')
+SCHEMA = {"name": "x", "compatibilityLevel": 1567, "model": {"tables": [{"name": "Sales",
+          "columns": [{"name": "Amount", "dataType": "decimal", "sourceColumn": "Amount"}],
+          "measures": [{"name": "Total", "expression": "SUM(Sales[Amount])"}, {"name": "Dead", "expression": "1"}]}]}}
 
-    pbix = tmp_path / "Ventes.pbix"
-    with zipfile.ZipFile(pbix, "w") as z:
-        z.writestr("DataModel", b"y" * 777)
-    calls = []
+
+def _fake_pbix(path):
+    from test_pbix import _write_zip
+
+    _write_zip(path, with_schema=False)
+    with zipfile.ZipFile(path, "a") as z:
+        z.writestr("[Content_Types].xml", CT)
+        z.writestr("Version", "1.28".encode("utf-16-le"))
+        z.writestr("SecurityBindings", b"secret")
+    return path
+
+
+def test_pbit_from_open_pbix(tmp_path):
+    from pbicleaner import analyze
+    from pbicleaner.cleanup.data import pbit_from_live
+
+    pbix = _fake_pbix(tmp_path / "Ventes.pbix")
+    before = pbix.read_bytes()
     info = {"port": 51234, "pbix": str(pbix), "exe_dir": None}
     st = data_status(str(pbix), info)
-    assert st["supported"] and st["size"] == 777
-    res = clear_live_data(info, clear=lambda port, exe: calls.append(port))
-    assert calls == [51234] and res["freed"] == 777 and res["live"]
-    assert Path(res["backup"]).is_file() and Path(res["backup"]).parent.name == "_pbicleaner_backups"
-    assert pbix.is_file()  # the .pbix itself only changes when the user saves in Desktop
-    res = clear_live_data(info, backup=False, clear=lambda port, exe: None)
-    assert res["backup"] is None
+    assert st["supported"] and st["size"] == len(b"\x00binary-xpress9")
+    calls = []
+    res = pbit_from_live(info, fetch=lambda port, exe: calls.append(port) or SCHEMA)
+    out = Path(res["pbit"])
+    assert calls == [51234] and out.name == "Ventes (sans données).pbit"
+    assert pbix.read_bytes() == before  # the .pbix is never modified
+    with zipfile.ZipFile(out) as z:
+        names = set(z.namelist())
+        ct = z.read("[Content_Types].xml").decode()
+    assert {"DataModelSchema", "Report/Layout", "Version"} <= names
+    assert not names & {"DataModel", "SecurityBindings"}
+    assert 'PartName="/DataModelSchema"' in ct and "/SecurityBindings" not in ct and '"/DataModel"' not in ct
+    # the template is a complete, analysable model + report
+    res_pbit = analyze(out)
+    assert res_pbit.project.model.source_format == "pbit"
+    assert res_pbit.unused("measure") == ["measure:Sales[Dead]"]
+    # a second export never overwrites the first
+    again = pbit_from_live(info, fetch=lambda port, exe: SCHEMA)
+    assert Path(again["pbit"]).name == "Ventes (sans données) 2.pbit" and out.exists()
 
 
-def test_live_clear_script_uses_clearvalues():
-    from pbicleaner.loaders import live
+def test_pbit_needs_the_pbix_file():
+    from pbicleaner.cleanup.data import pbit_from_live
 
-    assert "RefreshType]::ClearValues" in live._PS_CLEAR and "SaveChanges" in live._PS_CLEAR
+    with pytest.raises(DataError):
+        pbit_from_live({"port": 1, "pbix": None}, fetch=lambda p, e: SCHEMA)

@@ -725,30 +725,15 @@ function dataView(){
   return head+`<div class="card"><div class="banner ${st.has_data?"warn":"info"}">${esc(st.message||"Suppression des données non disponible pour ce fichier.")}</div>${st.size?`<p class="muted">Données dans le fichier : ${fmtSize(st.size)}</p>`:""}</div>`;
 }
 function liveDataPanel(st){
-  if(st.cleared) return `<div class="card"><div class="banner ok">✓ Le modèle ouvert dans Power BI Desktop a été vidé.</div>
-    <ol class="muted" style="padding-left:18px;margin:12px 0 0">
-      <li>Dans Power BI Desktop : <b>Fichier › Enregistrer sous</b> avec un nouveau nom pour obtenir un .pbix léger et garder l'original intact (ou <b>Enregistrer</b> pour remplacer l'original).</li>
-      <li>Pour annuler : ferme Power BI Desktop <b>sans enregistrer</b>.</li>
-      <li>Pour retrouver les données : <b>Actualiser</b> dans Power BI Desktop.</li>
-    </ol></div>`;
-  return `<div class="card">
+  const done = st.pbit ? `<div class="banner ok" style="margin-bottom:14px">✓ Copie sans données créée : <span class="mono" style="word-break:break-all">${esc(st.pbit)}</span></div>
+    <p class="muted" style="margin-top:0">Double-clique sur le .pbit pour l'ouvrir : Power BI Desktop demande les paramètres éventuels puis charge les données. Le .pbix d'origine n'a pas été modifié.</p>` : "";
+  return `<div class="card">${done}
     <div class="muted" style="font-size:13px;font-weight:600">Données dans le .pbix</div><div style="font-size:26px;font-weight:700">${st.size?fmtSize(st.size):"?"}</div>
-    <p class="muted">pbicleaner vide le modèle ouvert dans Power BI Desktop. Le fichier .pbix ne change que lorsque tu enregistres dans Power BI Desktop : « Enregistrer sous » un nouveau nom garde l'original.</p>
-    <label class="row" style="gap:8px;margin:12px 0"><input type="checkbox" id="data-backup" checked> Faire d'abord une copie du .pbix dans <span class="mono">_pbicleaner_backups</span></label>
-    <button class="btn danger" onclick="confirmClearData()">⛁ Vider le modèle ouvert</button></div>`;
+    <p class="muted">pbicleaner lit la structure du modèle ouvert dans Power BI Desktop et écrit, à côté du .pbix, une copie <b>.pbit</b> (modèle Power BI) : rapport, requêtes, mesures et relations, sans aucune donnée. Le .pbix d'origine n'est pas touché.</p>
+    <button class="btn primary" onclick="runClearData(false)">⛁ Créer la copie .pbit sans données</button></div>`;
 }
 function confirmClearData(){
   const keep = $("#data-backup")?.checked !== false;
-  if(S.data.live) return modal(`<h2>Vider le modèle ouvert ?</h2>
-    <ul class="muted" style="padding-left:18px">
-      <li>Toutes les tables du modèle ouvert dans Power BI Desktop seront vidées ; les visuels s'afficheront vides.</li>
-      <li>Rien n'est écrit sur le disque tant que tu n'enregistres pas dans Power BI Desktop. Pour annuler : ferme sans enregistrer.</li>
-      <li><b>Garde Power BI Desktop ouvert</b> pendant l'opération.</li>
-    </ul>
-    <div class="row" style="justify-content:flex-end;margin-top:16px">
-      <button class="btn" onclick="closeModal()">Annuler</button>
-      <button class="btn danger" onclick="closeModal();runClearData(${keep})">Vider</button>
-    </div>`);
   modal(`<h2>Supprimer les données ?</h2>
     <ul class="muted" style="padding-left:18px">
       <li><b>Ferme le projet dans Power BI Desktop</b> avant de continuer, sinon il réécrira les données en enregistrant.</li>
@@ -761,11 +746,11 @@ function confirmClearData(){
     </div>`);
 }
 async function runClearData(keep){
-  loading(true,"Suppression des données…");
+  loading(true, S.data.live ? "Lecture du modèle dans Power BI Desktop et création du .pbit…" : "Suppression des données…");
   try{
     const r = await api("/api/clear-data",{path:S.data.path, backup:keep, live:S.data.live||null});
     S.data.data = r.status; S.data.backups = r.backups; render();
-    toast2(r.live ? "Modèle vidé : enregistre dans Power BI Desktop pour obtenir le .pbix léger."
+    toast2(r.live ? `Copie .pbit créée (${fmtSize(r.size)}).`
       : `Données supprimées (${fmtSize(r.freed)}).`+(r.backup?" Copie gardée pour annuler.":""));
   }catch(e){ toast(e.message); } finally{ loading(false); }
 }
