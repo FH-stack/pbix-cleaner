@@ -308,7 +308,7 @@ async function loadDesktop(){
   try{ S.desktop = await api("/api/desktop"); }catch(e){ S.desktop={available:false,instances:[],message:e.message}; }
   if(!S.data) render();
 }
-const APP_VERSION = "0.3.0";
+const APP_VERSION = "0.4.0";
 function normState(){
   S.state = S.state || {};
   S.state.recent = (S.state.recent||[]).map(r => typeof r==="string" ? {path:r} : r).filter(r => r && r.path);
@@ -357,7 +357,7 @@ function renderInner(){
 }
 function topbar(){
   return `<header class="topbar">
-    <div class="logo" onclick="goHome()"><div class="logo-mark">✦</div>pbicleaner</div>
+    <div class="logo" onclick="goHome()"><div class="logo-mark">✦</div>pbicleaner <span class="badge" title="Version de pbicleaner" style="margin-left:6px;font-weight:500">v${APP_VERSION}</span></div>
     <div class="path" title="${esc(S.data?.path||"")}">${S.data?esc(S.data.path):"Audit et optimisation de projets Power BI, en local"}</div>
     ${S.data?`<button class="btn" onclick="analyze(S.data.path, reportsOf())">↻ Réanalyser</button>
       <div class="menu"><button class="btn" onclick="this.parentNode.classList.toggle('open')">⤓ Exporter ▾</button><div class="menu-list" onclick="this.parentNode.classList.remove('open')">

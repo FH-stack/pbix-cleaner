@@ -8,6 +8,9 @@ with the python.org installer); if it is missing the UI falls back to a path fie
 from __future__ import annotations
 
 import json
+import re
+import subprocess
+import urllib.request
 import tempfile
 import threading
 import traceback
@@ -248,6 +251,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(organize_run(body["path"], body.get("folders"), FolderOptions.from_dict(body.get("options")),
                                         body.get("reports") or [], _options(body),
                                         dry_run=route.endswith("preview")))
+            elif route == "/api/shutdown":
+                # lets a newer pbicleaner replace this one (POST only, same-origin check above)
+                self._json({"ok": True, "version": __version__})
+                threading.Thread(target=self.server.shutdown, daemon=True).start()
             elif route == "/api/restore":
                 b = Path(body["backup"])
                 if b.parent.name != "_pbicleaner_backups" or not b.is_dir():
@@ -265,7 +272,57 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": f"{type(exc).__name__} : {exc}"}, 500)
 
 
+def _probe(port: int) -> str | None:
+    """Version of a pbicleaner server already listening on this port, else None."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/state", timeout=1.5) as r:
+            if not (r.headers.get("Server") or "").startswith("pbicleaner/"):
+                return None
+            return str(json.load(r).get("version") or "?")
+    except Exception:
+        return None
+
+
+def _windows_pid_listening(port: int) -> int | None:
+    try:
+        out = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True, timeout=10).stdout
+    except Exception:
+        return None
+    for line in out.splitlines():
+        m = re.match(rf"\s*TCP\s+127\.0\.0\.1:{port}\s+\S+\s+LISTENING\s+(\d+)", line)
+        if m:
+            return int(m.group(1))
+    return None
+
+
+def _stop_old_servers(first: int, last: int) -> None:
+    """Close pbicleaner windows left running (an old version would keep port 8765
+    and the browser would keep showing it)."""
+    import time
+
+    for p in range(first, last):
+        old = _probe(p)
+        if old is None:
+            continue
+        print(f"Une autre fenêtre pbicleaner (version {old}) tourne sur le port {p} : fermeture…")
+        try:
+            req = urllib.request.Request(f"http://127.0.0.1:{p}/api/shutdown", data=b"{}", method="POST",
+                                         headers={"Content-Type": "application/json"})
+            urllib.request.urlopen(req, timeout=3).read()
+        except Exception:
+            pid = _windows_pid_listening(p) if live.IS_WINDOWS else None
+            if pid:  # versions before 0.4.0 have no /api/shutdown
+                subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, timeout=10)
+        for _ in range(20):
+            if _probe(p) is None:
+                break
+            time.sleep(0.25)
+        else:
+            print(f"  ! impossible de la fermer : ferme la fenêtre noire pbicleaner restée ouverte (port {p}).")
+
+
 def serve(port: int = 8765, open_browser: bool = True) -> None:
+    _stop_old_servers(port, port + 20)
     httpd = None
     for p in range(port, port + 20):
         try:

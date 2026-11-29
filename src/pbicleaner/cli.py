@@ -12,6 +12,7 @@ import json
 import sys
 from pathlib import Path
 
+from . import __version__
 from .analysis.analyzer import AnalysisOptions, analyze
 
 
@@ -72,6 +73,7 @@ def _clear_data(path: str, backup: bool) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="pbicleaner", description="Audit Power BI PBIP/TMDL projects locally.")
+    p.add_argument("--version", action="version", version=f"pbicleaner {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     a = sub.add_parser("analyze", help="analyse a .pbip / folder / .SemanticModel / .Report / .pbit")
