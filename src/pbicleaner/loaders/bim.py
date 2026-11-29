@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any, Optional
 
@@ -83,6 +84,17 @@ def load_bim_dict(data: dict, source_format: str = "bim") -> SemanticModel:
             )
             if col.is_row_number:
                 continue
+            alt = cj.get("alternateOf") or {}
+            if alt.get("baseColumn"):
+                bc = alt["baseColumn"]
+                if isinstance(bc, dict):
+                    col.alternate_of = (bc.get("table"), bc.get("column"))
+                else:  # "'Sales'[Amount]" / "Sales.Amount"
+                    m = re.match(r"^\s*'?(.+?)'?\s*(?:\[(.+)\]|\.(.+))\s*$", str(bc))
+                    if m:
+                        col.alternate_of = (m.group(1), m.group(2) or m.group(3))
+            elif alt.get("baseTable"):
+                col.alternate_of = (alt["baseTable"], None)
             for g in (cj.get("relatedColumnDetails") or {}).get("groupByColumns", []):
                 col.group_by_columns.append(g.get("groupingColumn"))
             for v in cj.get("variations", []):
@@ -122,8 +134,13 @@ def load_bim_dict(data: dict, source_format: str = "bim") -> SemanticModel:
                     kind=src.get("type", "m"),
                     mode=pj.get("mode"),
                     source=_expr(src.get("expression") or src.get("query")),
+                    expression_source=src.get("expressionSource"),
                 )
             )
+        rp = tj.get("refreshPolicy") or {}
+        for key in ("sourceExpression", "pollingExpression"):
+            if rp.get(key):
+                t.m_sources.append(_expr(rp[key]))
         cg = tj.get("calculationGroup")
         if cg:
             t.is_calculation_group = True

@@ -10,7 +10,7 @@ from ..model import graph as g
 from ..model.graph import DependencyGraph, Node
 from ..model.report import FieldRef, Report, ReportFilter
 from ..model.semantic import SemanticModel
-from .mquery import m_references
+from .mquery import m_field_names, m_references
 
 
 @dataclass
@@ -162,21 +162,83 @@ class GraphBuilder:
                 return r.name
         return None
 
+    def _calc_table_columns(self, t) -> None:
+        """Calculated table copying whole tables (``= Sales``, ``FILTER(Sales, ...)``,
+        ``UNION(A, B)``): each of its columns comes from the same-named column of the
+        tables its DAX reads, which therefore must not be deleted while it is used."""
+        m = self.model
+        r = resolve(extract(t.calculated_source), m, None, set(m.functions), self._report_measures)
+        sources = {ref.table for ref in r.refs if ref.kind == "table" and ref.table != t.name}
+        for c in t.columns.values():
+            if c.is_calculated:
+                continue
+            raw = (c.source_column or c.name).strip()
+            name = raw[raw.find("[") + 1:-1] if raw.endswith("]") and "[" in raw else raw
+            for st in sorted(sources):
+                target = m.find_column(st, name)
+                if target:
+                    self.g.add_edge(g.column_id(t.name, c.name), g.column_id(target.table, target.name),
+                                    g.E_DAX, "colonne copiée par la table calculée")
+
+    def _m_table_refs(self, src: str, source: Optional[str], exclude: Optional[str] = None) -> None:
+        """M query ``src`` uses another loaded table's query (join, append, merge...).
+
+        Power Query sees the *query output* of that table, so the columns the
+        referring script names (join keys, expanded/selected fields) must stay in
+        that query: they are linked with an E_M_REF edge, like the table itself.
+        """
+        m = self.model
+        names = [t.name for t in m.tables.values()
+                 if any(p.kind != "calculated" for p in t.partitions)]
+        refs = m_references(source, names, exclude=exclude)
+        if not refs:
+            return
+        fields = m_field_names(source)
+        for tname in refs:
+            t = m.tables[tname]
+            self.g.add_edge(src, g.table_id(t.name), g.E_M_REF)
+            for c in t.columns.values():
+                if c.is_calculated:
+                    continue
+                if (c.source_column or c.name) in fields or c.name in fields:
+                    self.g.add_edge(src, g.column_id(t.name, c.name), g.E_M_REF, "colonne citée dans la requête M")
+
     def _model_edges(self) -> None:
         m = self.model
         for t in m.tables.values():
             tid = g.table_id(t.name)
             if t.calculated_source:
                 self._dax(tid, t.calculated_source, t.name)
+            m_scripts = [p.source for p in t.partitions if p.kind != "calculated" and p.source] + t.m_sources
+            for src in m_scripts:
+                for ename in m_references(src, m.expressions):
+                    self.g.add_edge(tid, f"{g.EXPRESSION}:{ename}", g.E_M_REF)
+                self._m_table_refs(tid, src, exclude=t.name)
             for p in t.partitions:
-                if p.kind != "calculated" and p.source:
-                    for ename in m_references(p.source, m.expressions):
-                        self.g.add_edge(tid, f"{g.EXPRESSION}:{ename}", g.E_M_REF)
+                if p.expression_source:
+                    ename = next((e for e in m.expressions if e.lower() == p.expression_source.lower()), None)
+                    if ename:
+                        self.g.add_edge(tid, f"{g.EXPRESSION}:{ename}", g.E_M_REF, "expressionSource")
+                    else:
+                        self.res.diagnostics.append(Diagnostic(
+                            "error", tid, p.expression_source, "l'expression source de la partition n'existe pas"))
+            if t.calculated_source:
+                self._calc_table_columns(t)
             for c in t.columns.values():
                 cid = g.column_id(t.name, c.name)
                 self.g.add_edge(cid, tid, g.E_MEMBER_OF)
                 if c.expression:
                     self._dax(cid, c.expression, t.name)
+                if c.alternate_of:
+                    bt, bc = c.alternate_of
+                    target = m.find_column(bt, bc) if bc else None
+                    if target:
+                        self.g.add_edge(cid, g.column_id(target.table, target.name), g.E_AGGREGATION)
+                    elif not bc and m.find_table(bt):
+                        self.g.add_edge(cid, g.table_id(m.find_table(bt).name), g.E_AGGREGATION)
+                    else:
+                        self.res.diagnostics.append(Diagnostic(
+                            "error", cid, f"{bt}[{bc or ''}]", "la colonne de base de l'agrégation n'existe pas"))
                 if c.sort_by_column:
                     target = m.find_column(t.name, c.sort_by_column)
                     if target:
@@ -246,6 +308,7 @@ class GraphBuilder:
         for e in m.expressions.values():
             for ename in m_references(e.expression, m.expressions, exclude=e.name):
                 self.g.add_edge(f"{g.EXPRESSION}:{e.name}", f"{g.EXPRESSION}:{ename}", g.E_M_REF)
+            self._m_table_refs(f"{g.EXPRESSION}:{e.name}", e.expression)
 
         for f in m.functions.values():
             self._dax(f"{g.FUNCTION}:{f.name}", f.expression)

@@ -134,8 +134,30 @@ class Executor:
         self._clean_references(deleted_tables, deleted_cols, deleted_measures, deleted_hier)
         if self.remove_in_pq:
             for table, cols in removed_source_cols.items():
-                if table not in deleted_tables:
-                    self._remove_in_power_query(table, cols)
+                if table in deleted_tables:
+                    continue
+                readers = self._m_readers(table)
+                if readers:
+                    # another query reads this table's output (join, append...): which
+                    # columns it needs cannot be known for sure, so keep them all.
+                    self.log.warnings.append(
+                        f"Power Query '{table}' : colonnes conservées dans la requête car elle est lue par "
+                        + ", ".join(readers) + " (" + ", ".join(cols) + ")")
+                    continue
+                t = self.model.find_table(table)
+                # a source column still bound to a kept model column must stay in the query
+                kept = {(c.source_column or "") for c in t.columns.values()
+                        if (t.name, c.name) not in deleted_cols and not c.is_calculated}
+                cols = [c for c in cols if c not in kept]
+                if not cols:
+                    continue
+                m_parts = [p for p in t.partitions if p.kind == "m"]
+                if t.m_sources or len(m_parts) != 1 or any(p.kind != "m" for p in t.partitions):
+                    self.log.warnings.append(
+                        f"Power Query '{table}' : table à plusieurs partitions ou à actualisation incrémentielle, "
+                        "colonnes à retirer manuellement de sa requête si besoin : " + ", ".join(cols))
+                    continue
+                self._remove_in_power_query(table, cols)
         self._write()
         return self.log
 
@@ -213,6 +235,18 @@ class Executor:
                 walk(n, None)
 
     # ---- Power Query ---------------------------------------------------------
+    def _m_readers(self, table: str) -> list[str]:
+        """Other tables / shared queries whose M script reads ``table``'s query."""
+        tid = g.table_id(table)
+        out = []
+        for e in self.result.graph.in_edges(tid):
+            if e.kind == g.E_M_REF and e.source != tid:
+                n = self.result.graph.nodes.get(e.source)
+                label = n.name if n else e.source
+                if label not in out:
+                    out.append(label)
+        return out
+
     def _remove_in_power_query(self, table: str, source_cols: list[str]) -> None:
         t = self.model.find_table(table)
         part = next((p for p in t.partitions if p.kind == "m" and p.span), None)

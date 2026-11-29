@@ -402,7 +402,17 @@ def _interpret_table(node: TmdlNode) -> Table:
                 if dh:
                     col.variation_hierarchy = split_qualified(dh)
                 col.variation_relationship = var.properties.get("relationship")
+            alt = c.child("alternateOf")
+            if alt:
+                if alt.properties.get("baseColumn"):
+                    col.alternate_of = split_qualified(alt.properties["baseColumn"])
+                elif alt.properties.get("baseTable"):
+                    col.alternate_of = (_unquote_value(alt.properties["baseTable"]), None)
             t.columns[col.name] = col
+        elif c.keyword == "refreshPolicy":
+            for key in ("sourceExpression", "pollingExpression"):
+                if c.expr_properties.get(key):
+                    t.m_sources.append(c.expr_properties[key])
         elif c.keyword == "measure":
             kpi = c.child("kpi")
             kpi_exprs = list(kpi.expr_properties.values()) if kpi else []
@@ -433,6 +443,7 @@ def _interpret_table(node: TmdlNode) -> Table:
                     kind=kind,
                     mode=c.properties.get("mode"),
                     source=c.expr_properties.get("source"),
+                    expression_source=_partition_expression_source(c),
                     span=c.span,
                 )
             )
@@ -447,6 +458,12 @@ def _interpret_table(node: TmdlNode) -> Table:
                     ordinal=int(item.properties["ordinal"]) if item.properties.get("ordinal", "").isdigit() else None,
                 )
     return t
+
+
+def _partition_expression_source(node: TmdlNode) -> Optional[str]:
+    src = node.child("source")
+    val = (src.properties.get("expressionSource") if src else None) or node.properties.get("expressionSource")
+    return _unquote_value(val) if val else None
 
 
 def _interpret_relationship(node: TmdlNode) -> Relationship:

@@ -52,7 +52,9 @@ E_CALC_GROUP = "calc_group"  # calc group column -> calc items
 E_VARIATION = "variation"  # column -> auto date/time hierarchy / relationship
 E_GROUP_BY = "group_by"
 E_M_REF = "m_ref"  # table partition / expression -> M expression
-E_USERELATIONSHIP = "userelationship"
+E_USERELATIONSHIP = "userelationship"  # also CROSSFILTER
+E_AGGREGATION = "aggregation"  # aggregation column (alternateOf) -> base column / table
+E_DATE_KEY = "date_table_key"  # marked date table -> its key column (usage only)
 E_CONTAINS = "contains"  # page -> visual (report structure, not usage)
 
 
