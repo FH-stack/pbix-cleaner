@@ -95,3 +95,58 @@ def test_second_power_query_pass_extends_existing_step(project):
     assert sales.count("Table.RemoveColumns") == 1
     assert '{"LegacyFlag", "OrderID"}' in sales
     assert not analyze(pbip).project.model.warnings
+
+
+# --- M queries reading another loaded table (join keys) ------------------------
+_CUSTOMER_SRC = '\t\tsource = Sql.Database(Server, "dwh"){[Schema="dbo",Item="dim_customer"]}[Data]\n'
+
+
+def _customer_joins(project, source_lines):
+    p = project / "SalesDemo.SemanticModel" / "definition" / "tables" / "Customer.tmdl"
+    txt = p.read_text(encoding="utf-8")
+    assert _CUSTOMER_SRC in txt
+    p.write_text(txt.replace(_CUSTOMER_SRC, "\t\tsource =\n" + "".join(f"\t\t\t\t{s}\n" for s in source_lines)),
+                 encoding="utf-8")
+
+
+_JOIN = [
+    "let",
+    '\tCust = Sql.Database(Server, "dwh"){[Schema="dbo",Item="dim_customer"]}[Data],',
+    '\tMerged = Table.NestedJoin(Cust, {"CustomerKey"}, {src}, {"OrderID"}, "S", JoinKind.LeftOuter),',
+    '\tOut = Table.RemoveColumns(Merged, {"S"})',
+    "in",
+    "\tOut",
+]
+
+
+def _check_join_key_kept(project):
+    pbip = project / "SalesDemo.pbip"
+    res = analyze(pbip)
+    assert res.usage.is_used("column:Sales[OrderID]")
+    sel = default_selection(res)
+    assert "column:Sales[OrderID]" not in sel["delete"]
+    plan = build_plan(res, ["column:Sales[OrderID]", "column:Sales[Quantity]"], [])
+    assert "column:Sales[OrderID]" in [b["object_id"] for b in plan.blocked]
+
+    out = execute(pbip, sel["delete"], sel["hide"])
+    assert out["validation"]["ok"] and not out["rolled_back"], out
+    sales = (project / "SalesDemo.SemanticModel" / "definition" / "tables" / "Sales.tmdl").read_text(encoding="utf-8")
+    assert "column OrderID" in sales
+    # Sales is read by another query: its Power Query output is left untouched
+    assert "Table.RemoveColumns" not in sales
+    assert any("lue par" in w for w in out["log"]["warnings"]), out["log"]
+
+
+def test_join_key_read_by_other_table_is_kept(project):
+    _customer_joins(project, [s.replace("{src}", "Sales") for s in _JOIN])
+    _check_join_key_kept(project)
+
+
+def test_join_key_read_through_shared_query_is_kept(project):
+    _customer_joins(project, [s.replace("{src}", '#"Sales Keys"') for s in _JOIN])
+    expr = project / "SalesDemo.SemanticModel" / "definition" / "expressions.tmdl"
+    expr.write_text(expr.read_text(encoding="utf-8") + (
+        "\nexpression 'Sales Keys' =\n\t\tlet\n\t\t\tSrc = Sales,\n"
+        '\t\t\tKeys = Table.SelectColumns(Src, {"OrderID"})\n\t\tin\n\t\t\tKeys\n'
+        "\tlineageTag: 0b6f2c1e-0000-4000-8000-000000000003\n"), encoding="utf-8")
+    _check_join_key_kept(project)

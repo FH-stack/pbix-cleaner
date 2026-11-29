@@ -129,6 +129,26 @@ def compute_usage(
             info.used_by = ["model"] if info.used else []
             info.reason = r_m.get(nid)
 
+    # Loaded tables (and their columns) read by *another* table's M query, directly
+    # or through shared queries: the referring query runs at every refresh, so
+    # removing them would break it (e.g. the key of a Table.NestedJoin).
+    seeds: dict[str, Edge] = {}
+    for t in graph.nodes:
+        if t.startswith(g.TABLE + ":"):
+            for e in graph.out_edges(t):
+                if e.kind == g.E_M_REF:
+                    seeds.setdefault(e.target, e)
+    r_mt = graph.reachable(list(seeds), follow={g.E_M_REF})
+    for nid, edge in r_mt.items():
+        info = usage.get(nid)
+        if info is None or not (nid.startswith(g.TABLE + ":") or nid.startswith(g.COLUMN + ":")):
+            continue
+        if "model" not in info.used_by:
+            info.used_by.append("model")
+        if not info.used:
+            info.used = True
+            info.reason = edge or seeds.get(nid)
+
     return UsageResult(usage, needed_rel, alive)
 
 
