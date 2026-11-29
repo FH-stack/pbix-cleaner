@@ -2,6 +2,7 @@
 
     pbicleaner analyze <path> [--report other.Report ...] [--json out.json] [--no-rls]
     pbicleaner why <path> "measure:Sales[Total Sales]"
+    pbicleaner clear-data <path> [--no-backup]
 """
 from __future__ import annotations
 
@@ -36,6 +37,38 @@ def _print_summary(res, show_all: bool) -> None:
         print(f"\n! {w}")
 
 
+def _fmt_size(n: int) -> str:
+    for unit in ("o", "Ko", "Mo", "Go"):
+        if n < 1024 or unit == "Go":
+            return f"{n:.0f} {unit}" if unit == "o" else f"{n:.1f} {unit}".replace(".", ",")
+        n /= 1024
+    return str(n)
+
+
+def _clear_data(path: str, backup: bool) -> int:
+    from .cleanup.data import DataError, clear_project_data, data_status
+
+    st = data_status(path)
+    if not st["supported"]:
+        print(st.get("message") or "Suppression des données impossible pour ce fichier.", file=sys.stderr)
+        return 0 if not st["has_data"] else 2
+    if not st["has_data"]:
+        print("Le projet ne contient déjà plus de données (pas de cache.abf).")
+        return 0
+    try:
+        res = clear_project_data(path, backup=backup)
+    except DataError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    for f in res["removed"]:
+        print(f"Supprimé : {f}")
+    print(f"Données retirées : {_fmt_size(res['freed'])}. Elles reviendront à la prochaine actualisation "
+          "dans Power BI Desktop.")
+    if res["backup"]:
+        print(f"Copie gardée pour annuler : {res['backup']}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="pbicleaner", description="Audit Power BI PBIP/TMDL projects locally.")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -60,6 +93,12 @@ def main(argv: list[str] | None = None) -> int:
     u.add_argument("--no-browser", action="store_true")
 
     sub.add_parser("desktop", help="lister les fichiers ouverts dans Power BI Desktop (Windows)")
+
+    c = sub.add_parser("clear-data", help="supprimer les données importées (garde la structure, "
+                                          "les données reviennent à l'actualisation)")
+    c.add_argument("path", help=".pbip, dossier de projet ou *.SemanticModel")
+    c.add_argument("--no-backup", action="store_true",
+                   help="supprimer définitivement (par défaut le cache est déplacé dans _pbicleaner_backups)")
 
     args = p.parse_args(argv)
     if args.cmd == "ui":
@@ -88,6 +127,8 @@ def main(argv: list[str] | None = None) -> int:
               "Indique le chemin d'un .pbip, d'un dossier de projet, d'un *.SemanticModel, "
               "d'un *.Report, d'un .pbit ou d'un .pbix.", file=sys.stderr)
         return 2
+    if args.cmd == "clear-data":
+        return _clear_data(args.path, not args.no_backup)
     if args.cmd == "analyze":
         res = analyze(args.path, args.report, AnalysisOptions(include_rls=not args.no_rls, keep=args.keep))
         _print_summary(res, args.all)

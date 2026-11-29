@@ -33,6 +33,19 @@ Limite : la lecture passe par Windows PowerShell. Si PowerShell est en mode rest
 
 En ligne de commande : `python -m pbicleaner desktop` liste les fichiers ouverts, puis `python -m pbicleaner analyze "C:\BI\Ventes.pbix"`.
 
+## Supprimer les données
+
+Onglet **Données** de l'application : retire les données importées d'un projet et garde tout le reste (requêtes Power Query, tables, mesures, relations, rapport). Le projet devient léger, à partager ou à archiver ; à la prochaine ouverture dans Power BI Desktop le modèle est vide, **Actualiser** recharge les données depuis les sources.
+
+- **.pbip** : le fichier `*.SemanticModel/.pbi/cache.abf` est retiré. Par défaut il est déplacé dans `_pbicleaner_backups` (bouton « Restaurer » pour annuler) ; décoche l'option pour le supprimer définitivement. Ferme le projet dans Power BI Desktop avant.
+- **.pbit** : un modèle ne contient jamais de données.
+- Les tables saisies à la main (« Entrer des données ») gardent leurs lignes : elles font partie de la définition du modèle.
+
+```bash
+python -m pbicleaner clear-data Ventes.pbip              # copie gardée dans _pbicleaner_backups
+python -m pbicleaner clear-data Ventes.pbip --no-backup  # suppression définitive
+```
+
 ## Exports
 
 Depuis l'application : menu **Exporter** → rapport **HTML interactif** (fichier autonome à partager, imprimable en PDF), classeur **Excel** (Synthèse, Inutilisés, Objets, Mesures, Constats, Visuels, Dépendances) ou JSON.

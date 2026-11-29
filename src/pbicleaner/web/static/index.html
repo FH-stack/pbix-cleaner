@@ -344,12 +344,13 @@ function renderInner(){
     ["findings","⚑","Constats",fmt(d.findings.length)],
     ["visuals","▦","Visuels",fmt(d.visuals.length)],
     ["optimize","✦","Optimisation",unused?fmt(unused):""],
+    ["data","⛁","Données",d.data?.has_data&&d.data?.size?fmtSize(d.data.size):""],
     ["backups","⟲","Sauvegardes",d.backups.length?fmt(d.backups.length):""],
   ];
   app.innerHTML = topbar() + `<div class="layout"><nav class="nav">${nav.map(([v,i,l,c])=>
     `<button class="${S.view===v?"active":""}" onclick="go('${v}')"><span>${i}</span>${l}${c?`<span class="count">${c}</span>`:""}</button>`).join("")}
     ${errs?`<div class="banner err" style="margin-top:16px;font-size:13px">⚠ ${errs} erreur(s) dans le rapport</div>`:""}
-    </nav><main>${({overview,objects:objectsView,findings:findingsView,visuals:visualsView,optimize,backups:backupsView})[S.view]?.() || ""}</main></div>
+    </nav><main>${({overview,objects:objectsView,findings:findingsView,visuals:visualsView,optimize,data:dataView,backups:backupsView})[S.view]?.() || ""}</main></div>
     <div class="drawer-bg" id="dbg" onclick="closeDrawer()"></div><aside class="drawer" id="drawer"></aside>`;
   bindAfterRender();
 }
@@ -705,7 +706,44 @@ function resultPanel(r){
 function backupsView(){
   const b=S.data.backups;
   return `<h1>Sauvegardes</h1><p class="sub">Créées automatiquement avant chaque optimisation, à côté du projet, dans le dossier <span class="mono">_pbicleaner_backups</span>.</p>
-  <div class="card tbl">${b.length?b.map(x=>`<div class="finding"><div class="ficon info">⟲</div><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="mono muted" style="font-size:12px;word-break:break-all">${esc(x.path)}</div></div>${x.kind==="pbix"?'<span class="badge">copie .pbix</span>':`<button class="btn" onclick='askRestore(${JSON.stringify(x.path)})'>Restaurer</button>`}</div>`).join(""):'<div class="empty">Aucune sauvegarde pour ce projet.</div>'}</div>`;
+  <div class="card tbl">${b.length?b.map(x=>`<div class="finding"><div class="ficon info">⟲</div><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="mono muted" style="font-size:12px;word-break:break-all">${esc(x.path)}</div></div>${x.kind==="pbix"?'<span class="badge">copie .pbix</span>':(x.kind==="data"?'<span class="badge info" style="align-self:center">données</span> ':"")+`<button class="btn" onclick='askRestore(${JSON.stringify(x.path)})'>Restaurer</button>`}</div>`).join(""):'<div class="empty">Aucune sauvegarde pour ce projet.</div>'}</div>`;
+}
+/* ---------------- data removal ---------------- */
+function dataView(){
+  const st = S.data.data || {kind:"?",has_data:false,supported:false,files:[]};
+  const head = `<h1>Supprimer les données</h1><p class="sub">Retire les données importées et garde tout le reste (requêtes, modèle, mesures, rapport). Le fichier devient léger, à partager ou à archiver. Les données reviennent à la prochaine actualisation dans Power BI Desktop.</p>`;
+  if(st.kind==="pbip"){
+    if(!st.supported) return head+`<div class="banner warn">${esc(st.message||"Modèle introuvable.")}</div>`;
+    if(!st.has_data) return head+`<div class="card"><div class="banner ok">✓ Ce projet ne contient pas de données : il s'ouvrira vide dans Power BI Desktop, actualise-le pour recharger les données.</div></div>`;
+    return head+`<div class="card">
+      <div class="row"><div><div class="muted" style="font-size:13px;font-weight:600">Données importées</div><div style="font-size:26px;font-weight:700">${fmtSize(st.size)}</div></div></div>
+      <div class="mono muted" style="font-size:12px;margin:10px 0;word-break:break-all">${st.files.map(x=>esc(x.path)+" · "+fmtSize(x.size)).join("<br>")}</div>
+      <label class="row" style="gap:8px;margin:12px 0"><input type="checkbox" id="data-backup" checked> Garder une copie dans <span class="mono">_pbicleaner_backups</span> pour pouvoir annuler</label>
+      <button class="btn danger" onclick="confirmClearData()">⛁ Supprimer les données</button></div>`;
+  }
+  if(st.kind==="pbix" && st.supported && typeof liveDataPanel==="function") return head+liveDataPanel(st);
+  return head+`<div class="card"><div class="banner ${st.has_data?"warn":"info"}">${esc(st.message||"Suppression des données non disponible pour ce fichier.")}</div>${st.size?`<p class="muted">Données dans le fichier : ${fmtSize(st.size)}</p>`:""}</div>`;
+}
+function confirmClearData(){
+  const keep = $("#data-backup")?.checked !== false;
+  modal(`<h2>Supprimer les données ?</h2>
+    <ul class="muted" style="padding-left:18px">
+      <li><b>Ferme le projet dans Power BI Desktop</b> avant de continuer, sinon il réécrira les données en enregistrant.</li>
+      <li>À la prochaine ouverture, le modèle sera vide : clique sur <b>Actualiser</b> pour recharger les données.</li>
+      <li>${keep?"Une copie des données est gardée dans <span class=\"mono\">_pbicleaner_backups</span> : tu pourras annuler depuis « Sauvegardes ».":"<b>Sans copie</b> : la suppression est définitive (une actualisation recharge les données depuis les sources)."}</li>
+    </ul>
+    <div class="row" style="justify-content:flex-end;margin-top:16px">
+      <button class="btn" onclick="closeModal()">Annuler</button>
+      <button class="btn danger" onclick="closeModal();runClearData(${keep})">Supprimer</button>
+    </div>`);
+}
+async function runClearData(keep){
+  loading(true,"Suppression des données…");
+  try{
+    const r = await api("/api/clear-data",{path:S.data.path, backup:keep});
+    S.data.data = r.status; S.data.backups = r.backups; render();
+    toast2(`Données supprimées (${fmtSize(r.freed)}).`+(r.backup?" Copie gardée pour annuler.":""));
+  }catch(e){ toast(e.message); } finally{ loading(false); }
 }
 function bindAfterRender(){ document.onkeydown = e => { if(e.key==="Escape"){ closeDrawer(); closeModal(); } }; }
 

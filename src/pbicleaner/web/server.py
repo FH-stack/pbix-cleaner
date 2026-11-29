@@ -21,6 +21,7 @@ from typing import Any
 
 from .. import __version__
 from ..analysis.analyzer import AnalysisOptions, analyze
+from ..cleanup.data import DataError, clear_project_data, data_status, is_data_backup
 from ..cleanup.runner import execute, preview, restore_backup
 from ..export import default_name, export_html, export_xlsx
 from ..loaders import live
@@ -118,7 +119,7 @@ def _backups_for(path: str, pbix: str | None = None) -> list[dict]:
         if bdir.is_dir():
             for b in sorted(bdir.iterdir(), reverse=True):
                 if b.is_dir():
-                    out.append({"path": str(b), "name": b.name, "kind": "folder"})
+                    out.append({"path": str(b), "name": b.name, "kind": "data" if is_data_backup(b) else "folder"})
                 elif b.suffix.lower() == ".pbix":
                     out.append({"path": str(b), "name": b.name, "kind": "pbix"})
     return out
@@ -179,6 +180,7 @@ class Handler(BaseHTTPRequestHandler):
                 payload["live"] = {k: v for k, v in info.items() if k != "bim"} if info else None
                 payload["reports_extra"] = reports
                 payload["backups"] = _backups_for(path, info.get("pbix") if info else None)
+                payload["data"] = data_status(path, payload["live"])
                 _last.update({"key": json.dumps([path, reports]), "result": res})
                 remembered = info.get("pbix") if info and info.get("pbix") else path
                 if not is_live_path(remembered):
@@ -209,6 +211,16 @@ class Handler(BaseHTTPRequestHandler):
             elif route == "/api/execute":
                 self._json(execute(body["path"], body.get("delete", []), body.get("hide", []),
                                    body.get("reports") or [], _options(body), body.get("remove_pq", True)))
+            elif route == "/api/clear-data":
+                path = body["path"]
+                try:
+                    res = clear_project_data(path, backup=body.get("backup", True))
+                except DataError as exc:
+                    self._json({"error": str(exc)}, 400)
+                    return
+                res["status"] = data_status(path)
+                res["backups"] = _backups_for(path)
+                self._json(res)
             elif route == "/api/restore":
                 b = Path(body["backup"])
                 if b.parent.name != "_pbicleaner_backups" or not b.is_dir():

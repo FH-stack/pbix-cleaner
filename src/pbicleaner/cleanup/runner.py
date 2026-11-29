@@ -56,6 +56,10 @@ def create_backup(result: AnalysisResult, input_path: Path) -> Path:
 
 def restore_backup(backup: Path, root: Path) -> list[str]:
     """Put back every file of the backup; remove files created since (except Desktop cache)."""
+    from .data import is_data_backup, restore_data_backup
+
+    if is_data_backup(backup):  # data removal: only the cache files go back
+        return restore_data_backup(backup, root)
     restored = []
     for top in [p for p in backup.iterdir() if p.is_dir()]:
         target = root / top.name
