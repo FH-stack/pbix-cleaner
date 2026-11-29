@@ -144,6 +144,19 @@ class Executor:
                         f"Power Query '{table}' : colonnes conservées dans la requête car elle est lue par "
                         + ", ".join(readers) + " (" + ", ".join(cols) + ")")
                     continue
+                t = self.model.find_table(table)
+                # a source column still bound to a kept model column must stay in the query
+                kept = {(c.source_column or "") for c in t.columns.values()
+                        if (t.name, c.name) not in deleted_cols and not c.is_calculated}
+                cols = [c for c in cols if c not in kept]
+                if not cols:
+                    continue
+                m_parts = [p for p in t.partitions if p.kind == "m"]
+                if t.m_sources or len(m_parts) != 1 or any(p.kind != "m" for p in t.partitions):
+                    self.log.warnings.append(
+                        f"Power Query '{table}' : table à plusieurs partitions ou à actualisation incrémentielle, "
+                        "colonnes à retirer manuellement de sa requête si besoin : " + ", ".join(cols))
+                    continue
                 self._remove_in_power_query(table, cols)
         self._write()
         return self.log

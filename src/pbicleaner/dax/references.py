@@ -82,7 +82,7 @@ def extract(expression: Optional[str]) -> RawRefs:
         if t.kind == IDENT and nt and nt.kind == OP and nt.value == "(":
             fname = t.value.upper()
             refs.functions.append(t.value)
-            if fname == "USERELATIONSHIP":
+            if fname in ("USERELATIONSHIP", "CROSSFILTER"):
                 cols = _collect_column_args(toks, i + 2, 2)
                 if len(cols) == 2:
                     refs.userelationship.append((cols[0], cols[1]))
@@ -191,14 +191,16 @@ def resolve(
         if name.lower() in raw.string_literals or name.startswith("@"):
             continue  # virtual column created by ADDCOLUMNS / SUMMARIZECOLUMNS ...
         col = model.find_column(host_table, name) if host_table else None
-        if col is None:
-            owners = [t for t in model.tables.values() if model.find_column(t.name, name)]
-            col = model.find_column(owners[0].name, name) if len(owners) == 1 else None
-        if col is not None:
-            res.refs.append(
-                ResolvedRef("column", col.table, col.name, f"[{name}]",
-                            style_issue="column_reference_unqualified")
-            )
+        cols = [col] if col is not None else [
+            c for c in (model.find_column(t.name, name) for t in model.tables.values()) if c is not None]
+        if cols:
+            # ambiguous [Col] (row context of an iterator): every candidate is kept,
+            # deleting the wrong one would break the expression
+            for k, c in enumerate(cols):
+                res.refs.append(
+                    ResolvedRef("column", c.table, c.name, f"[{name}]",
+                                style_issue=None if k else "column_reference_unqualified")
+                )
             continue
         res.unresolved.append(f"[{name}]")
 

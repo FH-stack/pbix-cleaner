@@ -63,6 +63,35 @@ def compute_usage(
 
     used_now = set(r_report) | set(r_rls)
 
+    # --- columns the model itself needs while their table / detail data is used
+    r_struct: dict[str, Optional[Edge]] = {}
+    struct_reason: dict[str, Edge] = {}
+    changed = True
+    while changed:
+        changed = False
+        for t in model.tables.values():
+            tid = g.table_id(t.name)
+            for c in t.columns.values():
+                cid = g.column_id(t.name, c.name)
+                if cid in used_now:
+                    continue
+                reason = None
+                # key column of a table marked as date table: time intelligence needs it
+                if c.is_key and (t.data_category or "").lower() == "time" and tid in used_now:
+                    reason = Edge(tid, cid, g.E_DATE_KEY)
+                # aggregation column (alternateOf): keep it while the detail it replaces is used
+                for e in graph.out_edges(cid):
+                    if e.kind == g.E_AGGREGATION and e.target in used_now:
+                        reason = Edge(e.target, cid, g.E_AGGREGATION)
+                if reason:
+                    struct_reason[cid] = reason
+                    reached = graph.reachable([cid])
+                    r_struct.update({k: v for k, v in reached.items() if k not in r_struct})
+                    used_now |= set(reached)
+                    changed = True
+    for cid, e in struct_reason.items():
+        r_struct[cid] = e
+
     # --- tables kept alive by usage --------------------------------------
     alive = {n for n in used_now if n.startswith(g.TABLE + ":")}
     rel_ends = {}
@@ -93,6 +122,8 @@ def compute_usage(
         elif active and a in alive and b in alive:
             needed_rel.add(rid)
     r_model = graph.reachable(sorted(needed_rel))
+    for k, v in r_struct.items():
+        r_model.setdefault(k, v)
     # bridge tables themselves
     for t in alive:
         r_model.setdefault(t, None)

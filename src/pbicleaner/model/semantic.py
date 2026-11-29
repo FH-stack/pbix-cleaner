@@ -41,6 +41,8 @@ class Column:
     variation_relationship: Optional[str] = None
     is_name_inferred: bool = False
     is_row_number: bool = False
+    # aggregation column (alternateOf): (base table, base column or None for a COUNT of the table)
+    alternate_of: Optional[tuple[str, Optional[str]]] = None
     span: Optional[SourceSpan] = None
 
     @property
@@ -94,6 +96,7 @@ class Partition:
     kind: str  # m | calculated | entity | policyRange | query ...
     mode: Optional[str] = None  # import | directQuery | dual
     source: Optional[str] = None  # M or DAX text
+    expression_source: Optional[str] = None  # entity / Direct Lake partition: shared expression it reads
     span: Optional[SourceSpan] = None
 
 
@@ -135,6 +138,8 @@ class Table:
         return self.has_parameter_metadata or "NAMEOF" in (self.calculated_source or "").upper()
 
     has_parameter_metadata: bool = False
+    # other M scripts evaluated for this table (incremental refresh: sourceExpression, pollingExpression)
+    m_sources: list[str] = field(default_factory=list)
 
 
 @dataclass

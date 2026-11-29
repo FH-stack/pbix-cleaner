@@ -16,7 +16,8 @@ EDGE_FR = {
     g.E_SORT_BY: "trier par", g.E_HIERARCHY_LEVEL: "niveau de hiérarchie", g.E_RELATIONSHIP_KEY: "clé de relation",
     g.E_RLS: "sécurité RLS", g.E_MEMBER_OF: "appartient à", g.E_CALC_GROUP: "groupe de calcul",
     g.E_VARIATION: "date auto", g.E_GROUP_BY: "regroupement", g.E_M_REF: "Power Query",
-    g.E_USERELATIONSHIP: "USERELATIONSHIP", g.E_CONTAINS: "contient",
+    g.E_USERELATIONSHIP: "USERELATIONSHIP / CROSSFILTER", g.E_CONTAINS: "contient",
+    g.E_AGGREGATION: "agrégation", g.E_DATE_KEY: "clé de table de dates",
 }
 
 
