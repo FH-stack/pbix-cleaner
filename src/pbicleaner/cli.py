@@ -2,6 +2,7 @@
 
     pbicleaner analyze <path> [--report other.Report ...] [--json out.json] [--no-rls]
     pbicleaner why <path> "measure:Sales[Total Sales]"
+    pbicleaner organize <path> [--all] [--domain auto|always|never] [--no-numbers] [--apply]
 """
 from __future__ import annotations
 
@@ -61,6 +62,15 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("desktop", help="lister les fichiers ouverts dans Power BI Desktop (Windows)")
 
+    o = sub.add_parser("organize", help="ranger les mesures dans des dossiers d'affichage (aperçu par défaut)")
+    o.add_argument("path")
+    o.add_argument("--report", action="append", default=[])
+    o.add_argument("--all", action="store_true", help="réorganiser aussi les mesures qui ont déjà un dossier")
+    o.add_argument("--domain", choices=["auto", "always", "never"], default="auto",
+                   help="niveau « table de faits » dans le chemin du dossier")
+    o.add_argument("--no-numbers", action="store_true", help="dossiers sans numéro d'ordre (Base au lieu de 1. Base)")
+    o.add_argument("--apply", action="store_true", help="écrire les dossiers (sauvegarde + vérification)")
+
     args = p.parse_args(argv)
     if args.cmd == "ui":
         from .web.server import serve
@@ -88,6 +98,30 @@ def main(argv: list[str] | None = None) -> int:
               "Indique le chemin d'un .pbip, d'un dossier de projet, d'un *.SemanticModel, "
               "d'un *.Report, d'un .pbit ou d'un .pbix.", file=sys.stderr)
         return 2
+    if args.cmd == "organize":
+        from .organize import FolderOptions, run
+
+        opts = FolderOptions(scope="all" if args.all else "empty", domain=args.domain, numbered=not args.no_numbers)
+        out = run(args.path, options=opts, extra_reports=args.report, dry_run=not args.apply)
+        for n in out.get("notes", []):
+            print(f"i {n}")
+        for folder, names in (out.get("tree") or {}).items():
+            print(f"[{folder or '(sans dossier)'}]")
+            for name in names:
+                print(f"    {name}")
+        v = out["validation"]
+        print(f"\n{out['count']} mesure(s) à ranger – vérification : {'OK' if v['ok'] else 'ÉCHEC'}")
+        for pb in v["problems"]:
+            print(f"  ! {pb}")
+        for w in (out.get("log") or {}).get("warnings", []):
+            print(f"  ! {w}")
+        if args.apply and out.get("backup"):
+            print(f"Sauvegarde : {out['backup']}")
+        if out.get("rolled_back"):
+            print("Projet restauré depuis la sauvegarde.")
+        if not args.apply and out["count"]:
+            print("Aperçu seulement : relance avec --apply pour écrire.")
+        return 0 if v["ok"] else 1
     if args.cmd == "analyze":
         res = analyze(args.path, args.report, AnalysisOptions(include_rls=not args.no_rls, keep=args.keep))
         _print_summary(res, args.all)

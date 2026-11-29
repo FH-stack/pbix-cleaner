@@ -129,6 +129,8 @@ foreach ($op in $ops) {
     if ($op.kind -eq 'table') { $t.IsHidden = $true; $done++ }
     elseif ($op.kind -eq 'column') { $c = $t.Columns.Find($op.name); if ($c) { $c.IsHidden = $true; $done++ } }
     elseif ($op.kind -eq 'measure') { $m = $t.Measures.Find($op.name); if ($m) { $m.IsHidden = $true; $done++ } }
+  } elseif ($op.action -eq 'folder' -and $op.kind -eq 'measure') {
+    $m = $t.Measures.Find($op.name); if ($m) { $m.DisplayFolder = [string]$op.folder; $done++ }
   }
 }
 [void]$db.Model.SaveChanges()
@@ -364,7 +366,7 @@ def sizes_from_dmv(raw: dict) -> dict[str, int]:
 
 
 def apply_changes(port: int, ops: list[dict], exe_dir: Optional[str] = None) -> int:
-    """ops: [{action: delete|hide, kind: measure|column|table, table, name}] -> number of changes."""
+    """ops: [{action: delete|hide|folder, kind: measure|column|table, table, name[, folder]}] -> number of changes."""
     with tempfile.TemporaryDirectory(prefix="pbicleaner_live_") as tmp:
         f = Path(tmp) / "ops.json"
         f.write_text(json.dumps(ops, ensure_ascii=False), encoding="utf-8")

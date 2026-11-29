@@ -41,6 +41,20 @@ Depuis l'application : menu **Exporter** → rapport **HTML interactif** (fichie
 python -m pbicleaner analyze Ventes.pbip --html audit.html --xlsx audit.xlsx
 ```
 
+## Ranger les mesures dans des dossiers
+
+Onglet **Dossiers de mesures** de l'application (ou `python -m pbicleaner organize`). Chaque mesure reçoit un dossier d'affichage à deux niveaux, déduit de son DAX :
+
+- **table de faits** agrégée (niveau omis s'il n'y en a qu'une) ;
+- **type de calcul** : `1. Base`, `2. Calculs`, `3. Ratios %`, `4. Intelligence temporelle`, `5. Écarts et évolutions`, `9. Technique` (mesures masquées ou d'aide).
+
+Seul le dossier d'affichage change : noms, formules et visuels restent identiques. Par défaut, seules les mesures sans dossier sont rangées (`--all` pour tout réorganiser). Chaque dossier proposé peut être corrigé dans l'interface. Fonctionne sur PBIP (TMDL ou model.bim) et sur un .pbix ouvert dans Power BI Desktop, avec la même sauvegarde, vérification et restauration automatique que le nettoyage.
+
+```bash
+python -m pbicleaner organize Ventes.pbip            # aperçu
+python -m pbicleaner organize Ventes.pbip --apply    # écriture
+```
+
 ## Installation
 
 ```bash
