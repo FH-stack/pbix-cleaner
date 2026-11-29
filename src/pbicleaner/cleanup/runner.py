@@ -206,7 +206,14 @@ def simulate_bim(bim: dict, ops: list[dict]) -> dict:
         t = tables.get(op["table"])
         if t is None:
             continue
-        if op["action"] == "delete" and op["kind"] == g.MEASURE:
+        if op["action"] == "folder":
+            for ms in t.get("measures", []):
+                if ms.get("name") == op["name"]:
+                    if op.get("folder"):
+                        ms["displayFolder"] = op["folder"]
+                    else:
+                        ms.pop("displayFolder", None)
+        elif op["action"] == "delete" and op["kind"] == g.MEASURE:
             t["measures"] = [m for m in t.get("measures", []) if m.get("name") != op["name"]]
         elif op["action"] == "hide":
             if op["kind"] == g.TABLE:

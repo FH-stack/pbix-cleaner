@@ -116,6 +116,7 @@ def build_payload(result: AnalysisResult, path: str) -> dict:
         "kinds": KIND_FR,
         "default_selection": default_selection(result),
         "cleanup_supported": bool(result.project.model and result.project.model.source_format in ("tmdl", "live")),
+        "folders_supported": bool(result.project.model and result.project.model.source_format in ("tmdl", "bim", "live")),
         "cleanup_mode": result.project.model.source_format if result.project.model else None,
     }
 

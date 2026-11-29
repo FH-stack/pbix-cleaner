@@ -46,3 +46,31 @@ def test_server_endpoints(sales_demo, tmp_path, monkeypatch):
             assert e.code == 403
     finally:
         httpd.shutdown()
+
+
+def test_folder_endpoints(sales_demo, tmp_path, monkeypatch):
+    import shutil
+
+    monkeypatch.setattr("pbicleaner.web.server.STATE_DIR", tmp_path)
+    proj = tmp_path / "SalesDemo"
+    shutil.copytree(sales_demo, proj)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+
+    def post(route, body):
+        req = urllib.request.Request(base + route, data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+        return json.loads(urllib.request.urlopen(req).read())
+
+    try:
+        prop = post("/api/folders/suggest", {"path": str(proj), "options": {"scope": "all"}})
+        assert prop["supported"] and len(prop["suggestions"]) == 10
+        mapping = {s["id"]: s["suggested"] for s in prop["suggestions"]}
+        prev = post("/api/folders/preview", {"path": str(proj), "folders": mapping})
+        assert prev["validation"]["ok"] and prev["count"] == 10
+        done = post("/api/folders/apply", {"path": str(proj), "folders": mapping})
+        assert done["validation"]["ok"] and done["backup"]
+        assert post("/api/folders/preview", {"path": str(proj), "folders": mapping})["count"] == 0
+    finally:
+        httpd.shutdown()

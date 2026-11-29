@@ -208,7 +208,7 @@ async function analyze(path, reports){
   loading(true, isLive ? "Lecture du modèle dans Power BI Desktop…" : "Analyse du projet…");
   try{
     const d = await api("/api/analyze",{path, reports: reports||[]});
-    S.data = d; S.preview=null; S.result=null; S.previewKey=null;
+    S.data = d; S.preview=null; S.result=null; S.previewKey=null; S.fo=null;
     S.sel.delete = new Set(d.default_selection.delete); S.sel.hide = new Set(d.default_selection.hide);
     if(S.view==="home") S.view="overview";
     render();
@@ -259,7 +259,7 @@ async function runExecute(){
       const d = await api("/api/analyze",{path:S.data.path, reports:reportsOf()});
       S.data = d; S.sel.delete=new Set(d.default_selection.delete); S.sel.hide=new Set(d.default_selection.hide);
     }
-    S.preview=null; S.previewKey=null; S.view="optimize"; render();
+    S.preview=null; S.previewKey=null; S.fo=null; S.view="optimize"; render();
     scrollTo({top:0,behavior:"smooth"});
   }catch(e){ toast(e.message); } finally{ loading(false); }
 }
@@ -344,12 +344,13 @@ function renderInner(){
     ["findings","⚑","Constats",fmt(d.findings.length)],
     ["visuals","▦","Visuels",fmt(d.visuals.length)],
     ["optimize","✦","Optimisation",unused?fmt(unused):""],
+    ["folders","📁","Dossiers de mesures",""],
     ["backups","⟲","Sauvegardes",d.backups.length?fmt(d.backups.length):""],
   ];
   app.innerHTML = topbar() + `<div class="layout"><nav class="nav">${nav.map(([v,i,l,c])=>
     `<button class="${S.view===v?"active":""}" onclick="go('${v}')"><span>${i}</span>${l}${c?`<span class="count">${c}</span>`:""}</button>`).join("")}
     ${errs?`<div class="banner err" style="margin-top:16px;font-size:13px">⚠ ${errs} erreur(s) dans le rapport</div>`:""}
-    </nav><main>${({overview,objects:objectsView,findings:findingsView,visuals:visualsView,optimize,backups:backupsView})[S.view]?.() || ""}</main></div>
+    </nav><main>${({overview,objects:objectsView,findings:findingsView,visuals:visualsView,optimize,folders:foldersView,backups:backupsView})[S.view]?.() || ""}</main></div>
     <div class="drawer-bg" id="dbg" onclick="closeDrawer()"></div><aside class="drawer" id="drawer"></aside>`;
   bindAfterRender();
 }
@@ -701,6 +702,105 @@ function resultPanel(r){
     <div class="row" style="margin-top:6px"><span class="muted" style="font-size:13px">Sauvegarde : <span class="mono">${esc(r.backup)}</span></span><span class="spacer"></span>
     <button class="btn" onclick='askRestore(${JSON.stringify(r.backup)})'>⟲ Annuler (restaurer)</button></div>
     ${actionList(r)}</div>`;
+}
+/* ---------------- dossiers de mesures ---------------- */
+const CAT_FR = {base:"Base",calc:"Calculs",ratio:"Ratios %",time:"Intelligence temporelle",variance:"Écarts et évolutions",technical:"Technique"};
+function foState(){ return S.fo || (S.fo = {opts:{scope:"empty",domain:"auto",numbered:true}, prop:null, edits:{}, sel:new Set(), preview:null, previewKey:null, result:null, loaded:null}); }
+async function foLoad(){
+  const fo=foState();
+  loading(true,"Calcul du rangement proposé…");
+  try{
+    fo.prop = await api("/api/folders/suggest",{path:S.data.path, reports:reportsOf(), options:fo.opts});
+    fo.edits={}; fo.sel=new Set(fo.prop.suggestions.filter(s=>s.selected&&s.changed).map(s=>s.id));
+    fo.preview=null; fo.previewKey=null; fo.loaded=S.data.path; render();
+  }catch(e){ toast(e.message); } finally{ loading(false); }
+}
+function foOpt(k,v){ foState().opts[k]=v; foLoad(); }
+function foFolder(s){ const fo=foState(); return fo.edits[s.id] ?? s.suggested; }
+function foMapping(){
+  const fo=foState(), m={};
+  (fo.prop?.suggestions||[]).forEach(s=>{ if(fo.sel.has(s.id)) m[s.id]=foFolder(s); });
+  return m;
+}
+function foKey(){ return JSON.stringify(foMapping()); }
+function foToggle(id,on){ const fo=foState(); on?fo.sel.add(id):fo.sel.delete(id); render(); }
+function foToggleAll(on){ const fo=foState(); fo.prop.suggestions.forEach(s=>{ if(on && (foFolder(s)!==(s.current||""))) fo.sel.add(s.id); else if(!on) fo.sel.delete(s.id); }); render(); }
+function foEdit(id,v){ const fo=foState(); fo.edits[id]=v.replace(/\//g,"\\").split("\\").map(x=>x.trim()).filter(Boolean).join("\\"); fo.sel.add(id); render(); }
+async function foRun(apply){
+  const fo=foState();
+  loading(true, apply ? (S.data.live?"Envoi à Power BI Desktop et vérification…":"Sauvegarde, écriture et vérification…") : "Aperçu sur une copie temporaire…");
+  try{
+    const r = await api(apply?"/api/folders/apply":"/api/folders/preview",{path:S.data.path, reports:reportsOf(), folders:foMapping(), options:fo.opts});
+    if(apply){
+      fo.result=r; fo.preview=null; fo.previewKey=null;
+      if(r.validation.ok && !r.rolled_back){ S.data = await api("/api/analyze",{path:S.data.path, reports:reportsOf()}); fo.loaded=null; }
+    } else { fo.preview=r; fo.previewKey=foKey(); fo.result=null; }
+    render();
+    if(apply) scrollTo({top:0,behavior:"smooth"});
+  }catch(e){ toast(e.message); } finally{ loading(false); }
+}
+function foConfirm(){
+  const n=Object.keys(foMapping()).length;
+  modal(`<h2>Ranger ${n} mesure(s) ?</h2>
+    <ul class="muted" style="padding-left:18px">
+      <li>Seul le <b>dossier d'affichage</b> change : les noms, les formules et les visuels ne bougent pas.</li>
+      ${S.data.live?`<li>Le .pbix n'est modifié que si tu enregistres dans Power BI Desktop. Pour annuler : ferme sans enregistrer.</li>`
+        :`<li>Une <b>sauvegarde automatique</b> est créée avant (dossier <span class="mono">_pbicleaner_backups</span>), avec restauration automatique en cas de problème.</li>
+          <li><b>Ferme le projet dans Power BI Desktop</b> avant de continuer.</li>`}
+    </ul>
+    <div class="row" style="justify-content:flex-end;margin-top:16px">
+      <button class="btn" onclick="closeModal()">Annuler</button>
+      <button class="btn primary" onclick="closeModal();foRun(true)">Ranger maintenant</button>
+    </div>`);
+}
+function foTree(tree){
+  return Object.entries(tree).map(([f,ms])=>`<div style="padding:4px 0"><b>📁 ${esc(f||"(sans dossier)")}</b> <span class="muted">(${ms.length})</span>
+    <div class="muted" style="font-size:12.5px;padding-left:22px">${ms.map(esc).join(" · ")}</div></div>`).join("");
+}
+function foldersView(){
+  const d=S.data, fo=foState();
+  if(!d.folders_supported) return `<h1>Dossiers de mesures</h1><div class="banner warn">Le rangement des mesures s'applique à un projet .pbip (TMDL ou model.bim) ou à un .pbix ouvert dans Power BI Desktop.</div>`;
+  if(fo.loaded!==d.path){ setTimeout(foLoad); return `<h1>Dossiers de mesures</h1><div class="card empty">Calcul…</div>`; }
+  const p=fo.prop, sug=p.suggestions, o=fo.opts, mapping=foMapping(), n=Object.keys(mapping).length;
+  const fresh=fo.preview && fo.previewKey===foKey();
+  const r=fo.result;
+  const byFolder={}; sug.forEach(s=>(byFolder[foFolder(s)]=byFolder[foFolder(s)]||[]).push(s));
+  const sel=(k,v,label)=>`<option value="${v}" ${String(o[k])===String(v)?"selected":""}>${label}</option>`;
+  return `<h1>Dossiers de mesures</h1>
+  <p class="sub">Range chaque mesure dans un dossier d'affichage selon la table de faits qu'elle agrège et son type de calcul (base, ratio, intelligence temporelle…). Les noms, formules et visuels ne changent pas. Tu peux corriger chaque dossier avant d'appliquer.</p>
+  ${r?(r.rolled_back?`<div class="card mb"><div class="banner err">✕ Vérification échouée : projet restauré depuis la sauvegarde.<br>${r.validation.problems.map(esc).join("<br>")}</div></div>`
+     : r.validation.ok?`<div class="card mb"><div class="banner ok">✓ ${r.count} mesure(s) rangée(s) et vérifiée(s). ${r.live?"Pense à enregistrer dans Power BI Desktop.":"Ouvre le .pbip dans Power BI Desktop pour voir le résultat."}</div>
+       ${r.backup&&!r.live?`<div class="row" style="margin-top:8px"><span class="muted" style="font-size:13px">Sauvegarde : <span class="mono">${esc(r.backup)}</span></span><span class="spacer"></span><button class="btn" onclick='askRestore(${JSON.stringify(r.backup)})'>⟲ Annuler (restaurer)</button></div>`:""}</div>`
+     : `<div class="card mb"><div class="banner err">✕ ${r.validation.problems.map(esc).join("<br>")}</div></div>`):""}
+  <div class="card mb"><div class="row" style="gap:16px">
+    <label>Mesures à ranger <select class="input" onchange="foOpt('scope',this.value)">${sel("scope","empty","seulement celles sans dossier")}${sel("scope","all","toutes (réorganiser)")}</select></label>
+    <label>Niveau « table de faits » <select class="input" onchange="foOpt('domain',this.value)">${sel("domain","auto","automatique")}${sel("domain","always","toujours")}${sel("domain","never","jamais")}</select></label>
+    <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" ${o.numbered?"checked":""} onchange="foOpt('numbered',this.checked)"> Numéroter les dossiers (1. Base, 2. Calculs…)</label>
+  </div>${p.notes.map(x=>`<div class="banner info" style="margin-top:10px;font-size:13px;font-weight:500">ℹ ${esc(x)}</div>`).join("")}</div>
+  <div class="grid" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:start">
+   <div>${sug.length?Object.entries(byFolder).sort((a,b)=>a[0].localeCompare(b[0])).map(([f,items])=>`<div class="card tbl group">
+     <div class="group-h"><span class="t">📁 ${esc(f||"(sans dossier)")}</span><span class="badge">${items.length}</span></div>
+     <div class="items">${items.map(s=>{ const ch=foFolder(s)!==(s.current||""); return `<div class="item" style="align-items:center">
+       <input type="checkbox" ${fo.sel.has(s.id)?"checked":""} ${ch?"":"disabled"} onchange='foToggle(${JSON.stringify(s.id)},this.checked)'>
+       <span style="flex:1;min-width:0"><span class="name">${esc(s.name)}</span> <span class="muted" style="font-size:12px">${esc(s.table)} · ${esc(CAT_FR[s.category]||s.category)} · ${esc(s.reason)}</span>
+         ${ch?`<div class="muted" style="font-size:12px">actuel : ${esc(s.current||"(sans dossier)")}</div>`:""}</span>
+       <input class="input" style="width:240px;padding:6px 8px;font-size:13px" value="${esc(foFolder(s))}" title="Sous-dossiers séparés par \\" onchange='foEdit(${JSON.stringify(s.id)},this.value)'>
+       </div>`; }).join("")}</div></div>`).join(""):'<div class="card empty">Aucune mesure dans ce modèle.</div>'}</div>
+   <div style="position:sticky;top:76px">
+    <div class="card"><h2>Plan</h2>
+      <div class="row mb"><span class="badge pri">${n} mesure(s) à déplacer</span>
+        <span class="spacer"></span><span class="link" style="font-size:12.5px" onclick="foToggleAll(true)">tout cocher</span><span class="link" style="font-size:12.5px" onclick="foToggleAll(false)">tout décocher</span></div>
+      <div class="row">
+        <button class="btn" onclick="foRun(false)" ${n?"":"disabled"}>👁 Aperçu sans écriture</button>
+        <button class="btn primary" onclick="foConfirm()" ${fresh&&fo.preview.validation.ok&&fo.preview.count?"":"disabled"} title="Fais d'abord un aperçu">📁 Ranger les mesures</button>
+      </div>
+    </div>
+    ${fresh?`<div class="card" style="margin-top:16px"><h2>Aperçu (aucun fichier modifié)</h2>
+      ${fo.preview.validation.ok?'<div class="banner ok">✓ Vérification réussie.</div>':`<div class="banner err">✕ ${fo.preview.validation.problems.map(esc).join("<br>")}</div>`}
+      ${(fo.preview.log?.warnings||[]).map(w=>`<div class="banner warn" style="margin-top:8px;font-size:13px">⚠ ${esc(w)}</div>`).join("")}
+      <h2 style="margin-top:14px">Arborescence après rangement</h2><div style="max-height:420px;overflow:auto">${foTree(fo.preview.tree||{})}</div></div>`:""}
+   </div>
+  </div>`;
 }
 function backupsView(){
   const b=S.data.backups;
