@@ -26,6 +26,10 @@ from ..cleanup.runner import execute, preview, restore_backup
 from ..export import default_name, export_html, export_xlsx
 from ..loaders import live
 from ..loaders.project import is_live_path
+from ..organize.apply import SUPPORTED as FOLDER_FORMATS
+from ..organize.apply import run as organize_run
+from ..organize.folders import FolderOptions
+from ..organize.folders import suggest as suggest_folders
 from .payload import build_payload
 
 STATIC = Path(__file__).parent / "static"
@@ -100,6 +104,12 @@ def pick_path(mode: str) -> str | None:
         finally:
             root.destroy()
     return str(Path(p)) if p else None
+
+
+def _cached(body: dict):
+    path, reports = body["path"], body.get("reports") or []
+    key = json.dumps([path, reports])
+    return _last["result"] if _last.get("key") == key else analyze(path, reports, _options(body))
 
 
 def _options(body: dict) -> AnalysisOptions:
@@ -228,6 +238,16 @@ class Handler(BaseHTTPRequestHandler):
                     res["status"] = data_status(path)
                 res["backups"] = _backups_for(path, info.get("pbix") if info else None)
                 self._json(res)
+            elif route == "/api/folders/suggest":
+                res = _cached(body)
+                prop = suggest_folders(res, FolderOptions.from_dict(body.get("options")))
+                out = prop.to_dict()
+                out["supported"] = res.project.model is not None and res.project.model.source_format in FOLDER_FORMATS
+                self._json(out)
+            elif route in ("/api/folders/preview", "/api/folders/apply"):
+                self._json(organize_run(body["path"], body.get("folders"), FolderOptions.from_dict(body.get("options")),
+                                        body.get("reports") or [], _options(body),
+                                        dry_run=route.endswith("preview")))
             elif route == "/api/restore":
                 b = Path(body["backup"])
                 if b.parent.name != "_pbicleaner_backups" or not b.is_dir():
