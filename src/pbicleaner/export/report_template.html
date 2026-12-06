@@ -5,65 +5,83 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
 <style>
-:root{--bg:#f5f6fa;--surface:#fff;--surface-2:#f0f2f7;--border:#e3e6ee;--text:#1c2033;--muted:#6b7189;--primary:#5b4fe0;--primary-2:#efedff;
---ok:#14945d;--ok-bg:#e5f6ee;--warn:#b26a00;--warn-bg:#fff3dc;--err:#d03a3a;--err-bg:#fde8e8;--info:#2f6fd6;--info-bg:#e6efff;
---shadow:0 1px 2px rgba(20,24,40,.06),0 4px 16px rgba(20,24,40,.06);--mono:ui-monospace,"Cascadia Code",Consolas,monospace}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12141c;--surface:#1a1d28;--surface-2:#222636;--border:#2c3144;--text:#e8eaf3;--muted:#9aa0b8;--primary:#8a7fff;--primary-2:#2a2752;--ok:#3ccf8e;--ok-bg:#163327;--warn:#f0b350;--warn-bg:#3a2e14;--err:#ff6b6b;--err-bg:#3d1c1f;--info:#6ea5ff;--info-bg:#1a2944;--shadow:0 1px 2px rgba(0,0,0,.3)}}
-:root[data-theme="dark"]{--bg:#12141c;--surface:#1a1d28;--surface-2:#222636;--border:#2c3144;--text:#e8eaf3;--muted:#9aa0b8;--primary:#8a7fff;--primary-2:#2a2752;--ok:#3ccf8e;--ok-bg:#163327;--warn:#f0b350;--warn-bg:#3a2e14;--err:#ff6b6b;--err-bg:#3d1c1f;--info:#6ea5ff;--info-bg:#1a2944;--shadow:0 1px 2px rgba(0,0,0,.3)}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI Variable","Segoe UI",system-ui,sans-serif}
-header{background:var(--surface);border-bottom:1px solid var(--border);padding:22px 28px 0}
-.wrap{max-width:1280px;margin:0 auto}
-.top{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-.logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--primary),#c04fe0);display:grid;place-items:center;color:#fff;font-weight:800}
-h1{font-size:22px;margin:0;letter-spacing:-.02em}h2{font-size:17px;margin:0 0 12px}h3{font-size:14px;margin:16px 0 6px}
+:root{--bg:#f1f0ed;--surface:#fff;--surface-2:#f6f5f2;--surface-3:#ecebe7;--border:#e6e4df;--line:#efeee9;--text:#17171a;--muted:#8a8882;--soft:#b9b7b1;
+--ink:#17171a;--ink-text:#fff;--accent:#ee6a2c;--accent-2:#fdebe1;--accent-ink:#c4501a;
+--ok:#24935f;--ok-bg:#e4f3ea;--warn:#b5741a;--warn-bg:#fbefd9;--err:#d2433b;--err-bg:#fbe7e4;--info:#55606e;--info-bg:#eceef0;
+--mono:ui-monospace,"Cascadia Code",Consolas,monospace;--sans:"Segoe UI Variable Text","Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif;
+--display:"Segoe UI Variable Display","Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e0e10;--surface:#18181b;--surface-2:#1f1f23;--surface-3:#27272c;--border:#2a2a2f;--line:#222226;--text:#f1f0ed;--muted:#8f8d88;--soft:#55544f;--ink:#f1f0ed;--ink-text:#17171a;--accent:#f47a3f;--accent-2:#3a2216;--accent-ink:#ff9a66;--ok:#4cc38a;--ok-bg:#15291f;--warn:#e5a54a;--warn-bg:#33270f;--err:#ff6a5f;--err-bg:#3a1a18;--info:#a3acb8;--info-bg:#23262b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e0e10;--surface:#18181b;--surface-2:#1f1f23;--surface-3:#27272c;--border:#2a2a2f;--line:#222226;--text:#f1f0ed;--muted:#8f8d88;--soft:#55544f;--ink:#f1f0ed;--ink-text:#17171a;--accent:#f47a3f;--accent-2:#3a2216;--accent-ink:#ff9a66;--ok:#4cc38a;--ok-bg:#15291f;--warn:#e5a54a;--warn-bg:#33270f;--err:#ff6a5f;--err-bg:#3a1a18;--info:#a3acb8;--info-bg:#23262b;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+svg.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+header{padding:22px 28px 0}
+.wrap{max-width:1320px;margin:0 auto}
+.top{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.logo{width:40px;height:40px;border-radius:12px;background:var(--ink);color:var(--ink-text);display:grid;place-items:center}
+.logo svg{width:20px;height:20px}
+h1{font:500 26px/1.15 var(--display);margin:0;letter-spacing:-.03em}h2{font:600 15.5px/1.3 var(--display);margin:0 0 12px}h3{font-size:13.5px;font-weight:600;margin:16px 0 6px}
 .muted{color:var(--muted)}.mono{font-family:var(--mono);font-size:12.5px}.spacer{flex:1}
-.btn{border:1px solid var(--border);background:var(--surface);padding:7px 13px;border-radius:10px;cursor:pointer;font:inherit;font-weight:600;color:inherit}
-.btn:hover{border-color:var(--primary)}
-nav{display:flex;gap:4px;margin-top:18px;overflow-x:auto}
-nav button{border:0;background:none;padding:10px 14px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
-nav button.on{color:var(--primary);border-color:var(--primary)}
-nav .n{font-size:12px;background:var(--surface-2);border-radius:20px;padding:0 7px;margin-left:4px}
-main{padding:24px 28px 60px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow);padding:18px}
-.grid{display:grid;gap:16px}.g4{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}.g2{grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
-.kpi .l{color:var(--muted);font-size:13px;font-weight:600}.kpi .v{font-size:26px;font-weight:700}.kpi .v small{font-size:14px;color:var(--muted)}
-.bar{height:8px;background:var(--surface-2);border-radius:6px;overflow:hidden;margin-top:8px;display:flex}.bar span{display:block;height:100%}
+#meta{font-size:12.5px}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);background:var(--surface);padding:8px 16px;border-radius:999px;cursor:pointer;font:inherit;font-weight:550;color:inherit}
+.btn:hover{border-color:var(--soft)}
+nav{display:flex;gap:4px;margin-top:20px;padding:5px;background:var(--surface);border:1px solid var(--border);border-radius:999px;width:max-content;max-width:100%;overflow-x:auto}
+nav button{border:0;background:none;padding:8px 15px;border-radius:999px;font:inherit;font-weight:500;color:var(--muted);cursor:pointer;white-space:nowrap}
+nav button:hover{color:var(--text)}
+nav button.on{background:var(--ink);color:var(--ink-text)}
+nav .n{font-size:11.5px;font-weight:600;color:var(--soft);margin-left:6px}
+nav button.on .n{color:inherit;opacity:.6}
+main{padding:22px 28px 60px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px 22px}
+.grid{display:grid;gap:14px}.g4{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}.g2{grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
+.kpi .l{color:var(--muted);font-size:13px;font-weight:500}.kpi .v{font:400 36px/1.1 var(--display);letter-spacing:-.04em}.kpi .v small{font:500 13px var(--sans);letter-spacing:0;color:var(--muted);margin-left:4px}
+.bar{height:6px;background:var(--surface-3);border-radius:6px;overflow:hidden;margin-top:8px;display:flex;gap:2px}.bar span{display:block;height:100%;border-radius:6px}
+.segs{display:flex;gap:3px;margin-top:14px;height:12px}.segs i{flex:1;border-radius:4px;background:var(--surface-3)}.segs i.on{background:var(--accent)}
 .health{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
-.badge{display:inline-flex;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600;background:var(--surface-2);color:var(--muted);white-space:nowrap}
-.ok{background:var(--ok-bg);color:var(--ok)}.warn{background:var(--warn-bg);color:var(--warn)}.err{background:var(--err-bg);color:var(--err)}.info{background:var(--info-bg);color:var(--info)}
+.dark{background:#17171a;color:#f1f0ed;border-color:#17171a}
+:root[data-theme="dark"] .dark{background:#232327;border-color:#2e2e33}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .dark{background:#232327;border-color:#2e2e33}}
+.dark .muted{color:#97958f}.dark .segs i{background:#2f2f34}.dark .segs i.on{background:#f1f0ed}
+.score{font:300 76px/.9 var(--display);letter-spacing:-.05em}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--surface-2);color:var(--muted);white-space:nowrap;border:1px solid var(--line)}
+.ok{background:var(--ok-bg);color:var(--ok);border-color:transparent}.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent}.err{background:var(--err-bg);color:var(--err);border-color:transparent}.info{background:var(--info-bg);color:var(--info);border-color:transparent}
+.dark .badge{background:rgba(255,255,255,.08);color:#f1f0ed}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
-.input{padding:8px 11px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:inherit;font:inherit}
+.input{padding:9px 16px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:inherit;font:inherit}
+.input:focus{outline:none;border-color:var(--text)}
 table{width:100%;border-collapse:collapse}
-th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);cursor:pointer;user-select:none;background:var(--surface)}
-th.s:after{content:" ▾"}th.s.asc:after{content:" ▴"}
-td{padding:9px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-size:12px;font-weight:500;color:var(--muted);text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer;user-select:none;background:var(--surface)}
+th:hover{color:var(--text)}
+th.s:after{content:" ↓"}th.s.asc:after{content:" ↑"}
+td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
 tr.r{cursor:pointer}tr.r:hover td{background:var(--surface-2)}
 tr.d td{background:var(--surface-2)}
 .tbl{padding:0;overflow:auto}
-pre{background:var(--bg);padding:10px;border-radius:8px;white-space:pre-wrap;font-family:var(--mono);font-size:12.5px;margin:4px 0}
+pre{background:var(--surface);border:1px solid var(--line);padding:12px 14px;border-radius:12px;white-space:pre-wrap;font-family:var(--mono);font-size:12.5px;margin:4px 0}
 .chain{margin:0;padding-left:18px}
-.finding{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border)}
-.fi{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-weight:800;flex-shrink:0}
+.finding{display:flex;gap:14px;padding:14px 20px;border-bottom:1px solid var(--line)}.finding:last-child{border-bottom:0}
+.fi{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;flex-shrink:0}
+.fi.warn{background:var(--accent-2);color:var(--accent-ink)}.fi.info{background:var(--surface-2);color:var(--muted)}
 .page{margin-bottom:14px}
-.vis{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;padding:12px}
-.vc{border:1px solid var(--border);border-radius:10px;padding:10px}.vc.broken{border-color:var(--err)}
-.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.vis{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;padding:14px}
+.vc{border:1px solid var(--line);background:var(--surface-2);border-radius:14px;padding:12px 14px}.vc.broken{border-color:var(--err);background:var(--err-bg)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:8px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .empty{padding:30px;text-align:center;color:var(--muted)}
+.sec-h{font:500 20px/1.2 var(--display);letter-spacing:-.02em;margin:28px 0 12px}
 section{display:none}section.on{display:block}
-footer{color:var(--muted);font-size:12px;text-align:center;padding:20px}
-@media print{nav,.toolbar,.btn{display:none!important}section{display:block!important;break-before:page}body{background:#fff}.card{box-shadow:none}}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:24px}
+@media print{nav,.toolbar,.btn{display:none!important}section{display:block!important;break-before:page}body{background:#fff}.dark{background:#fff;color:#17171a;border-color:#ddd}.dark .segs i.on{background:#17171a}}
 @media (max-width:700px){header,main{padding-left:16px;padding-right:16px}}
 </style>
 </head>
 <body>
 <header><div class="wrap">
   <div class="top">
-    <div class="logo">pb</div>
+    <div class="logo"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h11"/><path d="M4 18h6"/><circle cx="18.5" cy="17.5" r="2.5"/></svg></div>
     <div><h1 id="title"></h1><div class="muted" id="meta"></div></div>
     <div class="spacer"></div>
     <button class="btn" onclick="window.print()">Imprimer / PDF</button>
-    <button class="btn" id="theme">☾</button>
+    <button class="btn" id="theme" title="Thème clair / sombre" aria-label="Thème clair / sombre" style="padding:8px 11px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
   </div>
   <nav id="nav"></nav>
 </div></header>
@@ -75,7 +93,10 @@ const D = JSON.parse(document.getElementById('data').textContent);
 const S = D.summary, H = S.health, L = D.labels;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const lab = id => esc(L[id] || id);
-const SEV = {error:['Erreur','err','!'], warning:['Avertissement','warn','▲'], info:['Info','info','i']};
+const ICO = {bang:'<path d="M12 5v9"/><path d="M12 19h.01"/>', alert:'<path d="M10.3 4.2 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4"/><path d="M12 17h.01"/>', info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>'};
+const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
+const segs = (r, n) => { const on = Math.round(Math.max(0,Math.min(1,r))*n); return `<div class="segs">${Array.from({length:n},(_,i)=>`<i class="${i<on?'on':''}"></i>`).join('')}</div>`; };
+const SEV = {error:['Erreur','err',ic('bang')], warning:['Avertissement','warn',ic('alert')], info:['Info','info',ic('info')]};
 const CAT = {unused:'Inutilisé',broken:'Référence cassée',performance:'Performance',modeling:'Modélisation',dax:'DAX',security:'Sécurité'};
 const USED = {report:'rapport',rls:'RLS',model:'modèle',keep:'conservé'};
 const PLUR = {table:'Tables',column:'Colonnes',measure:'Mesures',hierarchy:'Hiérarchies',relationship:'Relations',expression:'Requêtes Power Query',function:'Fonctions DAX'};
@@ -98,33 +119,28 @@ function show(k){ nav.querySelectorAll('button').forEach(b=>b.classList.toggle('
 
 // theme
 const th = document.getElementById('theme');
-th.onclick = () => { const dark = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()==='#12141c'; document.documentElement.dataset.theme = dark?'light':'dark'; };
+th.onclick = () => { const dark = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()==='#0e0e10'; document.documentElement.dataset.theme = dark?'light':'dark'; };
 
 // ---- Synthèse --------------------------------------------------------------
-function gauge(score){
-  const c = score>=75?'var(--ok)':score>=50?'var(--warn)':'var(--err)', r=60, L2=2*Math.PI*r;
-  return `<svg width="150" height="150" viewBox="0 0 150 150"><circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="14"/>
-  <circle cx="75" cy="75" r="${r}" fill="none" stroke="${c}" stroke-width="14" stroke-linecap="round" stroke-dasharray="${L2*score/100} ${L2}" transform="rotate(-90 75 75)"/>
-  <text x="75" y="80" text-anchor="middle" font-size="32" font-weight="800" fill="var(--text)">${Math.round(score)}</text>
-  <text x="75" y="102" text-anchor="middle" font-size="13" fill="var(--muted)">note ${H.grade}</text></svg>`;
-}
 (function(){
   const P = H.penalties, f = S.findings;
   const kp = KORD.filter(k => S.objects[k] && S.objects[k].total).map(k => {
     const v = S.objects[k], pct = Math.round(100*v.unused/v.total);
-    return `<div class="card kpi"><div class="l">${esc(PLUR[k]||k)}</div><div class="v">${v.total} <small>${v.unused} inutilisé(s)</small></div>
-    <div class="bar"><span style="width:${100-pct}%;background:var(--ok)"></span><span style="width:${pct}%;background:var(--warn)"></span></div></div>`;
+    return `<div class="card kpi"><div class="l">${esc(PLUR[k]||k)}</div><div class="v">${v.total}<small>${v.unused?v.unused+' inutilisé(s)':'tous utilisés'}</small></div>
+    ${segs(v.total?v.unused/v.total:0, 20)}</div>`;
   }).join('');
   const reps = S.reports.map(r => `<li>${esc(r.name)} <span class="muted">(${esc(r.format)}) : ${r.pages} pages, ${r.visuals} visuels, ${r.bookmarks} signets${r.thin?' — connecté en direct':''}</span></li>`).join('');
   const top = D.findings.filter(x=>x.severity!=='info').slice(0,6).map(findingRow).join('') || '<div class="empty">Aucun problème majeur.</div>';
   const pot = KORD.filter(k=>S.objects[k]&&S.objects[k].unused).map(k=>`<li><b>${S.objects[k].unused}</b> ${esc((D.kinds[k]||k).toLowerCase())}(s)</li>`).join('');
   document.getElementById('s-sum').innerHTML = `
   <div class="grid g2" style="margin-bottom:16px">
-    <div class="card"><h2>Score de santé</h2><div class="health">${gauge(H.score)}
-      <div><div>Pénalités appliquées sur 100 :</div><ul style="margin:6px 0;padding-left:18px">
+    <div class="card dark"><div style="display:flex;align-items:center"><h2 style="margin:0">Score de santé</h2><span class="spacer"></span><span class="badge">Note ${esc(H.grade)}</span></div>
+      <div style="display:flex;align-items:flex-end;gap:10px;margin:12px 0 0"><div class="score">${Math.round(H.score*10)/10}</div><div class="muted" style="padding-bottom:6px">sur 100</div></div>
+      ${segs(H.score/100, 30)}
+      <div style="margin-top:16px"><div class="muted">Pénalités appliquées sur 100 :</div><ul style="margin:6px 0;padding-left:18px">
         <li>objets inutilisés : −${P.unused} <span class="muted">(${Math.round(H.unused_ratio*1000)/10} % des mesures et colonnes)</span></li>
         <li>erreurs : −${P.errors} <span class="muted">(${f.error} × 6)</span></li>
-        <li>avertissements : −${P.warnings}</li><li>infos : −${P.infos}</li></ul></div></div></div>
+        <li>avertissements : −${P.warnings}</li><li>infos : −${P.infos}</li></ul></div></div>
     <div class="card"><h2>Projet</h2><div>Modèle : <b>${esc(S.model||'—')}</b> <span class="muted">(${esc(S.model_format||'aucun')})</span></div>
       <ul style="padding-left:18px">${reps||'<li class="muted">aucun rapport</li>'}</ul>
       <div><span class="badge err">${f.error} erreur(s)</span> <span class="badge warn">${f.warning} avertissement(s)</span> <span class="badge info">${f.info} info(s)</span></div>
@@ -133,8 +149,8 @@ function gauge(score){
     </div>
   </div>
   <div class="grid g4" style="margin-bottom:16px">${kp}</div>
-  <div class="legend"><span><i style="background:var(--ok)"></i>utilisés</span><span><i style="background:var(--warn)"></i>inutilisés</span></div>
-  <h2 style="margin-top:22px">Principaux constats</h2><div class="card" style="padding:0">${top}</div>`;
+  <div class="legend"><span><i style="background:var(--surface-3)"></i>utilisés</span><span><i style="background:var(--accent)"></i>inutilisés</span></div>
+  <div class="sec-h">Principaux constats</div><div class="card" style="padding:0">${top}</div>`;
 })();
 
 // ---- generic sortable table -----------------------------------------------
@@ -154,7 +170,7 @@ function table(el, cols, rows, detail){
 }
 const statusBadge = o => o.used ? `<span class="badge ok">utilisé</span>` : `<span class="badge warn">inutilisé</span>`;
 function objDetail(o){
-  const why = o.why.length ? `<h3>Pourquoi il est conservé</h3><ol class="chain">${o.why.map(w=>`<li>${esc(w.source_label)} <span class="muted">—${esc(w.kind)}→</span> ${esc(w.target_label)}</li>`).join('')}</ol>` : (o.used?'':'<h3>Aucun usage trouvé</h3><div class="muted">Ni visuel, filtre, signet, mesure utilisée, rôle RLS ni relation nécessaire ne l\'utilise.</div>');
+  const why = o.why.length ? `<h3>Pourquoi il est conservé</h3><ol class="chain">${o.why.map(w=>`<li>${esc(w.source_label)} <span class="muted">· ${esc(w.kind)} ·</span> ${esc(w.target_label)}</li>`).join('')}</ol>` : (o.used?'':'<h3>Aucun usage trouvé</h3><div class="muted">Ni visuel, filtre, signet, mesure utilisée, rôle RLS ni relation nécessaire ne l\'utilise.</div>');
   const deps = o.dependencies.length ? `<h3>Utilise</h3><div class="chips">${o.dependencies.map(d=>`<span class="badge">${lab(d)}</span>`).join('')}</div>` : '';
   const dpt = o.dependents.length ? `<h3>Utilisé par</h3><div class="chips">${o.dependents.map(d=>`<span class="badge">${lab(d)}</span>`).join('')}</div>` : '';
   const ex = o.expression ? `<h3>Expression</h3><pre>${esc(o.expression)}</pre>` : '';
@@ -206,7 +222,7 @@ objSection('obj', D.objects);
     {t:'Statut', v:r=>r.t.used?1:0, h:r=>statusBadge(r.t)},
     {t:'Colonnes', v:r=>r.cols, h:r=>`${r.cols}${r.ucols?` <span class="badge warn">${r.ucols} inutilisée(s)</span>`:''}`},
     {t:'Mesures', v:r=>r.ms, h:r=>`${r.ms}${r.ums?` <span class="badge warn">${r.ums} inutilisée(s)</span>`:''}`},
-    {t:'% inutilisé', v:r=>(r.ucols+r.ums)/Math.max(1,r.cols+r.ms), h:r=>{const p=Math.round(100*(r.ucols+r.ums)/Math.max(1,r.cols+r.ms));return `<div class="bar" style="width:120px"><span style="width:${100-p}%;background:var(--ok)"></span><span style="width:${p}%;background:var(--warn)"></span></div><span class="muted">${p} %</span>`}},
+    {t:'% inutilisé', v:r=>(r.ucols+r.ums)/Math.max(1,r.cols+r.ms), h:r=>{const p=Math.round(100*(r.ucols+r.ums)/Math.max(1,r.cols+r.ms));return `<div class="bar" style="width:120px"><span style="width:${p}%;background:var(--accent)"></span></div><span class="muted">${p} %</span>`}},
   ];
   if (sz) cols.push({t:'Taille', v:r=>r.t.size||0, h:r=>fmtSize(r.t.size)});
   const sec = document.getElementById('s-tables'); sec.innerHTML = '<div class="t"></div>';
@@ -217,7 +233,7 @@ objSection('obj', D.objects);
 function findingRow(f){
   const [t,c,i] = SEV[f.severity];
   return `<div class="finding"><div class="fi ${c}">${i}</div><div style="flex:1"><div><span class="badge ${c}">${t}</span> <span class="badge">${esc(CAT[f.category]||f.category)}</span> <span class="mono muted">${esc(f.rule)}</span></div>
-  <div style="margin-top:4px">${esc(f.message)}</div>${f.object_id?`<div class="muted">Objet : ${lab(f.object_id)}</div>`:''}${f.recommendation?`<div class="muted">→ ${esc(f.recommendation)}</div>`:''}</div></div>`;
+  <div style="margin-top:4px">${esc(f.message)}</div>${f.object_id?`<div class="muted">Objet : ${lab(f.object_id)}</div>`:''}${f.recommendation?`<div class="muted">${esc(f.recommendation)}</div>`:''}</div></div>`;
 }
 (function(){
   const sec = document.getElementById('s-find');
