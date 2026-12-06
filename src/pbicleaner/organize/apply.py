@@ -244,6 +244,11 @@ def _live(before: AnalysisResult, mapping, out: dict, options, dry_run: bool, pa
             validation["problems"].insert(0, "simulation refusée : rien n'a été envoyé à Power BI Desktop")
         out["validation"] = validation
         return out
+    if info.get("read_only"):
+        from ..cleanup.runner import READ_ONLY_MSG
+
+        out["validation"] = {"ok": False, "problems": [READ_ONLY_MSG]}
+        return out
     backup = _live_backup(info.get("pbix"))
     out["backup"] = str(backup) if backup else None
     try:

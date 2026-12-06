@@ -181,15 +181,24 @@ def _attach_live(proj: Project, inst: dict, pbix: Optional[Path] = None) -> None
     from . import live
 
     try:
-        bim, sizes = live.fetch_model(inst["port"], inst.get("exe_dir"))
+        bim, sizes = live.fetch_model(inst["port"], inst.get("exe_dir"), workspace=inst.get("workspace"))
     except live.LiveError as exc:
         proj.warnings.append(str(exc))
         return
+    read_only = live.tom_error(inst["port"])
+    if read_only:
+        proj.warnings.append(
+            "Modèle lu directement dans les fichiers de travail de Power BI Desktop (lecture seule) : "
+            "l'analyse est complète, mais les tailles ne comptent que les dictionnaires de colonnes et "
+            "pbicleaner ne peut pas modifier le modèle ouvert sur ce PC. Pour optimiser, enregistre le "
+            "fichier en .pbip (Fichier > Enregistrer sous) et analyse le .pbip."
+        )
     proj.model = load_bim_dict(bim, source_format="live")
     proj.model.name = (pbix.stem if pbix else inst.get("name")) or proj.model.name
     proj.model.sizes = sizes
     proj.live = {"port": inst["port"], "pbix": str(pbix) if pbix else inst.get("pbix"),
-                 "exe_dir": inst.get("exe_dir"), "name": proj.model.name, "bim": bim}
+                 "exe_dir": inst.get("exe_dir"), "workspace": inst.get("workspace"),
+                 "read_only": bool(read_only), "name": proj.model.name, "bim": bim}
 
 
 def _load_live_input(spec: str, extra_reports: Optional[list] = None) -> Project:

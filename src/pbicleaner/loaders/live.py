@@ -23,6 +23,7 @@ import json
 import os
 import re
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -292,8 +293,16 @@ def find_instance_for(pbix: Path | str) -> Optional[dict]:
     for i in insts:
         if i.get("pbix") and Path(i["pbix"]).resolve() == pbix.resolve():
             return i
-    by_name = [i for i in insts if (i.get("name") or "").lower() == pbix.stem.lower()]
-    return by_name[0] if len(by_name) == 1 else None
+    stem = pbix.stem.lower()
+    by_name = [i for i in insts if (i.get("name") or "").lower() == stem
+               or stem == (_name_from_title(i.get("title") or "") or "").lower()]
+    if len(by_name) == 1:
+        return by_name[0]
+    # PowerShell unusable: only the workspace scan found the engine, without any file name.
+    unnamed = [i for i in insts if not i.get("pbix") and not i.get("title")]
+    if len(insts) == 1 and len(unnamed) == 1:
+        return unnamed[0]
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -309,11 +318,77 @@ def invalidate(port: Optional[int] = None) -> None:
         _CACHE.pop(int(port), None)
 
 
-def fetch_model(port: int, exe_dir: Optional[str] = None, use_cache: bool = True) -> tuple[dict, dict]:
-    """Return (TMSL database dict, {node_id: size_in_bytes})."""
+# Why TOM could not be used, per port (absent = TOM works). When TOM is unusable we
+# read the workspace files instead (``sqlitedb.py``): full analysis, read-only.
+_TOM_ERROR: dict[int, str] = {}
+_TOM_BLOCKED: Optional[str] = None  # ConstrainedLanguage / no TOM: same for every port, don't retry
+
+
+def workspace_for_port(port: int) -> Optional[Path]:
+    """The AnalysisServicesWorkspace folder whose engine listens on ``port``."""
+    for root in _workspace_roots():
+        try:
+            wss = list(root.iterdir()) if root.is_dir() else []
+        except OSError:
+            continue
+        for ws in wss:
+            if _port_from_dir(ws / "Data") == int(port):
+                return ws
+    return None
+
+
+def tom_error(port: int) -> Optional[str]:
+    """French reason why the model on ``port`` was read from files (read-only), else None."""
+    return _TOM_ERROR.get(int(port))
+
+
+def fetch_model(port: int, exe_dir: Optional[str] = None, use_cache: bool = True,
+                workspace: Optional[str] = None) -> tuple[dict, dict]:
+    """Return (TMSL database dict, {node_id: size_in_bytes}).
+
+    Tries the TOM DLLs through Windows PowerShell first (exact sizes, writable).
+    When that is impossible (PowerShell in ConstrainedLanguage, Microsoft Store
+    version, DLLs missing or refused...) reads the engine's ``metadata.sqlitedb``
+    in the Desktop workspace folder instead (complete model, read-only).
+    """
+    global _TOM_BLOCKED
     port = int(port)
     if use_cache and port in _CACHE:
         return _CACHE[port][1], _CACHE[port][2]
+    err: Optional[str] = _TOM_BLOCKED
+    if err is None:
+        try:
+            bim, sizes = _fetch_tom(port, exe_dir)
+            _TOM_ERROR.pop(port, None)
+            _CACHE[port] = (time.time(), bim, sizes)
+            return bim, sizes
+        except LiveError as exc:
+            err = str(exc)
+            if err in (CLM_HELP, NO_TOM_HELP):
+                _TOM_BLOCKED = err
+    bim, sizes = _fetch_files(port, workspace, err)
+    _TOM_ERROR[port] = err
+    _CACHE[port] = (time.time(), bim, sizes)
+    return bim, sizes
+
+
+def _fetch_files(port: int, workspace: Optional[str], tom_err: Optional[str]) -> tuple[dict, dict]:
+    from . import sqlitedb
+
+    ws = Path(workspace) if workspace else None
+    if ws is None or sqlitedb.find_metadata(ws) is None:
+        ws = workspace_for_port(port)
+    meta = sqlitedb.find_metadata(ws) if ws else None
+    if meta is None:
+        raise LiveError(tom_err or "Le dossier de travail de Power BI Desktop est introuvable.")
+    try:
+        return sqlitedb.read_metadata(meta)
+    except (OSError, ValueError, KeyError, sqlite3.Error) as exc:
+        raise LiveError(f"Lecture des fichiers de travail de Power BI Desktop impossible ({exc}). "
+                        f"{tom_err or ''}".strip()) from exc
+
+
+def _fetch_tom(port: int, exe_dir: Optional[str] = None) -> tuple[dict, dict]:
     with tempfile.TemporaryDirectory(prefix="pbicleaner_live_") as tmp:
         om, osz = Path(tmp) / "model.json", Path(tmp) / "sizes.json"
         script = _prelude(_tom_dirs(exe_dir), port=str(port), outModel=str(om), outSizes=str(osz)) \
@@ -324,9 +399,7 @@ def fetch_model(port: int, exe_dir: Optional[str] = None, use_cache: bool = True
             raw = json.loads(osz.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError):
             raw = {}
-    sizes = sizes_from_dmv(raw)
-    _CACHE[port] = (time.time(), bim, sizes)
-    return bim, sizes
+    return bim, sizes_from_dmv(raw)
 
 
 def sizes_from_dmv(raw: dict) -> dict[str, int]:
@@ -367,6 +440,9 @@ def sizes_from_dmv(raw: dict) -> dict[str, int]:
 
 def apply_changes(port: int, ops: list[dict], exe_dir: Optional[str] = None) -> int:
     """ops: [{action: delete|hide|folder, kind: measure|column|table, table, name[, folder]}] -> number of changes."""
+    if _TOM_BLOCKED:
+        raise LiveError("Modification impossible depuis pbicleaner : le modèle ouvert a été lu en lecture seule "
+                        "(fichiers de travail de Power BI Desktop). " + _TOM_BLOCKED)
     with tempfile.TemporaryDirectory(prefix="pbicleaner_live_") as tmp:
         f = Path(tmp) / "ops.json"
         f.write_text(json.dumps(ops, ensure_ascii=False), encoding="utf-8")

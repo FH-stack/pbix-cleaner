@@ -27,7 +27,7 @@ def desktop(tmp_path, monkeypatch):
     inst = {"port": 51234, "name": "demo", "pbix": str(pbix), "exe_dir": None, "title": "demo - Power BI Desktop"}
     monkeypatch.setattr(live, "IS_WINDOWS", True)
     monkeypatch.setattr(live, "discover", lambda: {"available": True, "instances": [inst]})
-    monkeypatch.setattr(live, "fetch_model", lambda port, exe_dir=None, use_cache=True: (
+    monkeypatch.setattr(live, "fetch_model", lambda port, exe_dir=None, use_cache=True, workspace=None: (
         state["bim"], {"column:Sales[Amount]": 2048, "column:Sales[Unused]": 4096, "table:Sales": 6144}))
 
     def apply(port, ops, exe_dir=None):

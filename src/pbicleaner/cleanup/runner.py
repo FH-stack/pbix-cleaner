@@ -253,6 +253,13 @@ def _live_backup(pbix: Optional[str]) -> Optional[Path]:
     return dest
 
 
+READ_ONLY_MSG = (
+    "Rien n'a été envoyé : sur ce PC, pbicleaner lit le modèle ouvert en lecture seule (PowerShell restreint "
+    "ou version Microsoft Store de Power BI Desktop). Enregistre le fichier en .pbip (Fichier > Enregistrer "
+    "sous) puis analyse le .pbip pour appliquer l'optimisation, avec sauvegarde et vérification."
+)
+
+
 def _live_run(before: AnalysisResult, delete, hide, options, dry_run: bool, path=None, extra_reports=None) -> dict:
     from ..loaders import live
 
@@ -270,6 +277,11 @@ def _live_run(before: AnalysisResult, delete, hide, options, dry_run: bool, path
         out.update({"validation": validation, "log": log, "rolled_back": False, "backup": None})
         if not validation["ok"] and not dry_run:
             validation["problems"].insert(0, "simulation refusée : aucune modification n'a été envoyée à Power BI Desktop")
+        out.update(_summary_diff(before, simulated))
+        return out
+    if info.get("read_only"):
+        out.update({"validation": {"ok": False, "problems": [READ_ONLY_MSG]}, "log": log,
+                    "rolled_back": False, "backup": None})
         out.update(_summary_diff(before, simulated))
         return out
     backup = _live_backup(info.get("pbix"))

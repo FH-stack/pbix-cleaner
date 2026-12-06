@@ -29,7 +29,7 @@ Le modèle stocké dans un .pbix est compressé et illisible hors ligne. pbiclea
 
 Optimisation d'un .pbix ouvert : Power BI Desktop n'autorise les outils externes qu'à **supprimer des mesures** et **masquer** tables et colonnes. Une simulation en mémoire est faite d'abord, puis les changements sont envoyés à Power BI Desktop : **Fichier › Enregistrer** pour les garder, ou ferme sans enregistrer pour tout annuler. Pour supprimer aussi colonnes et tables, enregistre le rapport en .pbip.
 
-Limite : la lecture passe par Windows PowerShell. Si PowerShell est en mode restreint (« ConstrainedLanguage », fréquent avec Device Guard), l'application l'indique ; utilise alors un .pbip, un .pbit (Fichier › Exporter › Modèle Power BI) ou un .vpax (DAX Studio / Bravo).
+La lecture passe d'abord par Windows PowerShell (composants Microsoft TOM). Si PowerShell est en mode restreint (« ConstrainedLanguage », fréquent avec Device Guard) ou si Power BI Desktop est la version Microsoft Store, pbicleaner lit le modèle directement dans le dossier de travail de Power BI Desktop (`metadata.sqlitedb`) : l'analyse est complète mais en **lecture seule** (pas d'optimisation directe, tailles limitées aux dictionnaires de colonnes). Pour optimiser, enregistre le fichier en .pbip.
 
 En ligne de commande : `python -m pbicleaner desktop` liste les fichiers ouverts, puis `python -m pbicleaner analyze "C:\BI\Ventes.pbix"`.
 
