@@ -88,7 +88,13 @@ def test_pbit_and_pbix_status(tmp_path):
     with zipfile.ZipFile(pbix, "w") as z:
         z.writestr("DataModel", b"y" * 1234)
     st = data_status(pbix)
-    assert st["kind"] == "pbix" and st["size"] == 1234 and not st["supported"] and st["message"]
+    # a closed .pbix is supported too: its model is read from the file (copy .pbit)
+    assert st["kind"] == "pbix" and st["size"] == 1234 and st["supported"] and st["has_data"]
+    live_only = tmp_path / "c.pbix"
+    with zipfile.ZipFile(live_only, "w") as z:
+        z.writestr("Report/Layout", "{}")
+    st = data_status(live_only)
+    assert not st["supported"] and not st["has_data"] and st["message"]
 
 
 def test_cli(project, capsys):

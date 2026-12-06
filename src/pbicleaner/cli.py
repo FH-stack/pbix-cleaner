@@ -46,7 +46,7 @@ def _fmt_size(n: int) -> str:
 
 
 def _clear_data(path: str, backup: bool) -> int:
-    from .cleanup.data import DataError, clear_project_data, data_status
+    from .cleanup.data import DataError, clear_project_data, data_status, pbit_from_pbix
 
     st = data_status(path)
     if not st["supported"]:
@@ -54,6 +54,15 @@ def _clear_data(path: str, backup: bool) -> int:
         return 0 if not st["has_data"] else 2
     if not st["has_data"]:
         print("Le projet ne contient déjà plus de données (pas de cache.abf).")
+        return 0
+    if st["kind"] == "pbix":
+        try:
+            res = pbit_from_pbix(path)
+        except DataError as exc:
+            print(exc, file=sys.stderr)
+            return 2
+        print(f"Copie sans données : {res['pbit']} ({_fmt_size(res['size'])}, le .pbix fait "
+              f"{_fmt_size(res['pbix_size'])}). Le .pbix d'origine n'a pas été modifié.")
         return 0
     try:
         res = clear_project_data(path, backup=backup)
@@ -96,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
 
     c = sub.add_parser("clear-data", help="supprimer les données importées (garde la structure, "
                                           "les données reviennent à l'actualisation)")
-    c.add_argument("path", help=".pbip, dossier de projet ou *.SemanticModel")
+    c.add_argument("path", help=".pbip, dossier de projet, *.SemanticModel ou .pbix (copie .pbit sans données)")
     c.add_argument("--no-backup", action="store_true",
                    help="supprimer définitivement (par défaut le cache est déplacé dans _pbicleaner_backups)")
 

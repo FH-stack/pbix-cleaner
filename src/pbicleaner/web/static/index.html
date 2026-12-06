@@ -205,7 +205,7 @@ async function analyze(path, reports){
   path = (path||"").trim().replace(/^"|"$/g,"");
   if(!path){ toast("Indique le chemin d'un fichier .pbip ou d'un dossier de projet."); return; }
   const isLive = /^localhost:/i.test(path) || /\.pbix$/i.test(path);
-  loading(true, isLive ? "Lecture du modèle dans Power BI Desktop…" : "Analyse du projet…");
+  loading(true, /\.pbix$/i.test(path) ? "Lecture du modèle du .pbix…" : isLive ? "Lecture du modèle dans Power BI Desktop…" : "Analyse du projet…");
   try{
     const d = await api("/api/analyze",{path, reports: reports||[]});
     S.data = d; S.preview=null; S.result=null; S.previewKey=null;
@@ -729,7 +729,7 @@ function liveDataPanel(st){
     <p class="muted" style="margin-top:0">Double-clique sur le .pbit pour l'ouvrir : Power BI Desktop demande les paramètres éventuels puis charge les données. Le .pbix d'origine n'a pas été modifié.</p>` : "";
   return `<div class="card">${done}
     <div class="muted" style="font-size:13px;font-weight:600">Données dans le .pbix</div><div style="font-size:26px;font-weight:700">${st.size?fmtSize(st.size):"?"}</div>
-    <p class="muted">pbicleaner lit la structure du modèle ouvert dans Power BI Desktop et écrit, à côté du .pbix, une copie <b>.pbit</b> (modèle Power BI) : rapport, requêtes, mesures et relations, sans aucune donnée. Le .pbix d'origine n'est pas touché.</p>
+    <p class="muted">pbicleaner écrit, à côté du .pbix, une copie <b>.pbit</b> (modèle Power BI) : rapport, requêtes, mesures et relations, sans aucune donnée. Le .pbix d'origine n'est pas touché, et il n'a pas besoin d'être ouvert dans Power BI Desktop.</p>
     <button class="btn primary" onclick="runClearData(false)">⛁ Créer la copie .pbit sans données</button></div>`;
 }
 function confirmClearData(){
@@ -746,7 +746,7 @@ function confirmClearData(){
     </div>`);
 }
 async function runClearData(keep){
-  loading(true, S.data.live ? "Lecture du modèle dans Power BI Desktop et création du .pbit…" : "Suppression des données…");
+  loading(true, (S.data.live || S.data.data?.kind==="pbix") ? "Lecture du modèle et création du .pbit…" : "Suppression des données…");
   try{
     const r = await api("/api/clear-data",{path:S.data.path, backup:keep, live:S.data.live||null});
     S.data.data = r.status; S.data.backups = r.backups; render();
