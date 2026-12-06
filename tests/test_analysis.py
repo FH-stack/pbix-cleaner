@@ -94,3 +94,19 @@ def test_cli_json_export(sales_demo, tmp_path, capsys):
     assert data["summary"]["objects"]["measure"] == {"total": 11, "unused": 4}
     assert any(e["kind"] == "sort_by" for e in data["graph"]["edges"])
     assert "Health" in capsys.readouterr().out
+
+
+def test_m_reference_kept_when_a_nested_let_reuses_the_query_name():
+    # das2 V9: Annexe1 read inside Table.AddColumn(... each let Annexe1 = Annexe1, ... in ...)
+    src = '''let
+    Source = Sql.Databases(DATAMART),
+    Nom = Table.AddColumn(Source, "nom", each
+        let
+            Annexe1 = Annexe1,
+            L = List.Transform(Table.ToRecords(Annexe1), each _[Nature de voie])
+        in L),
+    // Staging = 1 (comment)
+    Fin = Table.AddColumn(Nom, "x", each "Annexe1 (texte)")
+in
+    Fin'''
+    assert m_references(src, ["Annexe1", "DATAMART", "Nom", "Staging"]) == ["Annexe1", "DATAMART"]

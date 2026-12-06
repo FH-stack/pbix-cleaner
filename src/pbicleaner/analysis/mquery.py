@@ -65,10 +65,56 @@ def m_references(source: Optional[str], expressions: Iterable[str], exclude: Opt
 _STEP = re.compile(r'(?:\blet\b|,)\s*(?:#"((?:[^"]|"")+)"|([A-Za-z_][A-Za-z0-9_]*))\s*=(?!=|>)')
 
 
+def _nesting_depths(source: str) -> list[int]:
+    """Bracket depth ( ( [ { ) at each position, strings and comments ignored."""
+    depths = [0] * (len(source) + 1)
+    depth, i, n = 0, 0, len(source)
+    while i < n:
+        depths[i] = depth
+        if source.startswith("//", i) or source.startswith("/*", i):
+            j = source.find("\n" if source[i + 1] == "/" else "*/", i + 2)
+            j = n if j < 0 else (j if source[i + 1] == "/" else j + 2)
+            for k in range(i, j):
+                depths[k] = depth
+            i = j
+            continue
+        ch = source[i]
+        if ch == '"':
+            j = i + 1
+            while j < n:
+                if source[j] == '"':
+                    if j + 1 < n and source[j + 1] == '"':
+                        j += 2
+                        continue
+                    break
+                j += 1
+            for k in range(i, min(j + 1, n)):
+                depths[k] = depth
+            i = j + 1
+            continue
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth = max(0, depth - 1)
+        i += 1
+    depths[n] = depth
+    return depths
+
+
 def local_steps(source: str) -> set[str]:
-    """Names of ``let`` steps defined in the script (they shadow shared queries)."""
+    """Names of the top-level ``let`` steps of the script (they shadow shared queries).
+
+    Steps of a ``let`` nested inside a call, a list or a record (e.g. in
+    ``Table.AddColumn(..., each let Annexe1 = Annexe1, ... in ...)``) only shadow
+    the query inside that expression: they are not removed, so the shared query
+    still counts as used (over-approximation on purpose: it protects).
+    """
+    depths = _nesting_depths(source)
     out = set()
     for m in _STEP.finditer(source):
+        name_start = m.start(1) if m.group(1) is not None else m.start(2)
+        if depths[name_start] != 0:
+            continue
         out.add((m.group(1) or "").replace('""', '"') or m.group(2))
     return out
 
