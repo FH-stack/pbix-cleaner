@@ -1,0 +1,21 @@
+table 'Ventes 2023'
+
+	column Date
+		dataType: string
+		sourceColumn: Date
+
+	column Montant
+		dataType: string
+		sourceColumn: Montant
+
+	column Canal
+		dataType: string
+		sourceColumn: Canal
+
+	partition 'Ventes 2023' = m
+		mode: import
+		source =
+				let
+					Source = Csv.Document(File.Contents(CheminFichiers & "ventes2023.csv"))
+				in
+					Source

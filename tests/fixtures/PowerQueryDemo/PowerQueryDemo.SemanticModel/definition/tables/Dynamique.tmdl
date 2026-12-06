@@ -1,0 +1,13 @@
+table Dynamique
+
+	column Taux
+		dataType: string
+		sourceColumn: Taux
+
+	partition Dynamique = m
+		mode: import
+		source =
+				let
+					Source = Record.Field(#shared, "Taux TVA")
+				in
+					Source

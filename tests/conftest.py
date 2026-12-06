@@ -20,3 +20,15 @@ def demo_result(sales_demo):
     from pbicleaner import analyze
 
     return analyze(sales_demo)
+
+
+@pytest.fixture(scope="session")
+def powerquery_demo() -> Path:
+    return FIXTURES / "PowerQueryDemo" / "PowerQueryDemo.SemanticModel"
+
+
+@pytest.fixture(scope="session")
+def pq_result(powerquery_demo):
+    from pbicleaner import analyze
+
+    return analyze(powerquery_demo)

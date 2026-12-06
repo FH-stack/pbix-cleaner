@@ -1,0 +1,39 @@
+table Commandes
+
+	column Commande
+		dataType: string
+		sourceColumn: Commande
+
+	column CodePays
+		dataType: string
+		sourceColumn: CodePays
+
+	column Pays
+		dataType: string
+		sourceColumn: Pays
+
+	column TVA
+		dataType: string
+		sourceColumn: TVA
+
+	column Client
+		dataType: string
+		sourceColumn: Client
+
+	partition Commandes = m
+		mode: import
+		source =
+				let
+					// Archive : ancienne source, plus utilisée (AncienServeur)
+					Source = Sql.Database(Serveur, "DATAMART"){[Schema="dbo",Item="Commandes"]}[Data],
+					Calendrier = List.Dates(#date(2024, 1, 1), 366, #duration(1, 0, 0, 0)),
+					Note = "Archive",
+					Seuil = Paramètres[Valeur]{0},
+					Filtrées = Table.SelectRows(Source, each [Montant] >= Seuil),
+					AvecPays = Table.Join(Filtrées, "CodePays", Pays, "Code"),
+					AvecTVA = Table.AddColumn(AvecPays, "TVA", each Taux{[Code=[CodePays]]}[Taux]),
+					Taux2 = (r) => let Pays = Pays in Table.RowCount(Pays),
+					Actifs = Table.NestedJoin(AvecTVA, {"Client"}, #"Clients actifs", {"Client"}, "A", JoinKind.Inner),
+					Fin = Table.RemoveColumns(Actifs, {"A"})
+				in
+					Fin

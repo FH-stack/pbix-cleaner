@@ -1,0 +1,13 @@
+table Archive
+
+	column Ligne
+		dataType: string
+		sourceColumn: Ligne
+
+	partition Archive = m
+		mode: import
+		source =
+				let
+					Source = #table({"Ligne"}, {{1}})
+				in
+					Source

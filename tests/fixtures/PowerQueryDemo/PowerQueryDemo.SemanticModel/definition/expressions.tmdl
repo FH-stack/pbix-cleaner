@@ -1,0 +1,23 @@
+expression Serveur = "sql-prod.contoso.local" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+expression CheminFichiers = "C:\Data\" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+expression AncienServeur = "sql-old" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+expression fnNettoyer =
+		(t as table) as table =>
+		let
+			Typée = Table.TransformColumnTypes(t, {{"Client", type text}}),
+			Sans = Table.SelectRows(Typée, each [Client] <> null)
+		in
+			Sans
+
+expression fnObsolete =
+		(t as table) => Table.FirstN(t, 10)
+
+expression 'Clients actifs' =
+		let
+			Source = Clients,
+			Actifs = Table.SelectRows(Source, each [Actif] = "Oui")
+		in
+			Actifs

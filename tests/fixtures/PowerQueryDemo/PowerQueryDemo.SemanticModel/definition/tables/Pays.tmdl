@@ -1,0 +1,21 @@
+table Pays
+
+	column Code
+		dataType: string
+		sourceColumn: Code
+
+	column Nom
+		dataType: string
+		sourceColumn: Nom
+
+	column Continent
+		dataType: string
+		sourceColumn: Continent
+
+	partition Pays = m
+		mode: import
+		source =
+				let
+					Source = #table({"Code", "Nom", "Continent"}, {{"FR", "France", "Europe"}})
+				in
+					Source

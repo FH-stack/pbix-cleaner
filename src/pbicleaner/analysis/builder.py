@@ -10,7 +10,7 @@ from ..model import graph as g
 from ..model.graph import DependencyGraph, Node
 from ..model.report import FieldRef, Report, ReportFilter
 from ..model.semantic import SemanticModel
-from .mquery import m_field_names, m_references
+from .mquery import m_field_names, m_reads_whole_table, m_references
 
 
 @dataclass
@@ -197,10 +197,14 @@ class GraphBuilder:
         for tname in refs:
             t = m.tables[tname]
             self.g.add_edge(src, g.table_id(t.name), g.E_M_REF)
+            whole = m_reads_whole_table(source, tname)
             for c in t.columns.values():
                 if c.is_calculated:
                     continue
-                if (c.source_column or c.name) in fields or c.name in fields:
+                if whole:
+                    self.g.add_edge(src, g.column_id(t.name, c.name), g.E_M_REF,
+                                    "table lue en entier par la requête M (ajout, fusion, étape...)")
+                elif (c.source_column or c.name) in fields or c.name in fields:
                     self.g.add_edge(src, g.column_id(t.name, c.name), g.E_M_REF, "colonne citée dans la requête M")
 
     def _model_edges(self) -> None:

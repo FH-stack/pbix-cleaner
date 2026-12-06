@@ -1,0 +1,13 @@
+table 'Taux TVA'
+
+	column Taux
+		dataType: string
+		sourceColumn: Taux
+
+	partition 'Taux TVA' = m
+		mode: import
+		source =
+				let
+					Source = #table({"Taux"}, {{0.2}})
+				in
+					Source

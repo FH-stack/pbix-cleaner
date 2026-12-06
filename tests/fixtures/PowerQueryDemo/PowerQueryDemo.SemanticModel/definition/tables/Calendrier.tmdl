@@ -1,0 +1,13 @@
+table Calendrier
+
+	column Date
+		dataType: string
+		sourceColumn: Date
+
+	partition Calendrier = m
+		mode: import
+		source =
+				let
+					Source = #table({"Date"}, {{#date(2024, 1, 1)}})
+				in
+					Source

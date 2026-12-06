@@ -1,0 +1,21 @@
+table Taux
+
+	column Code
+		dataType: string
+		sourceColumn: Code
+
+	column Taux
+		dataType: string
+		sourceColumn: Taux
+
+	column 'Ancien taux'
+		dataType: string
+		sourceColumn: Ancien taux
+
+	partition Taux = m
+		mode: import
+		source =
+				let
+					Source = #table({"Code", "Taux", "Ancien taux"}, {{"FR", 0.2, 0.196}})
+				in
+					Source

@@ -1,0 +1,21 @@
+table Ventes
+
+	column Date
+		dataType: string
+		sourceColumn: Date
+
+	column Montant
+		dataType: string
+		sourceColumn: Montant
+
+	column Canal
+		dataType: string
+		sourceColumn: Canal
+
+	partition Ventes = m
+		mode: import
+		source =
+				let
+					Source = Table.Combine({#"Ventes 2023", #"Ventes 2024"})
+				in
+					Source

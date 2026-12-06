@@ -1,0 +1,22 @@
+table 'Région'
+
+	column 'Code région'
+		dataType: string
+		sourceColumn: Code région
+
+	column 'Libellé région'
+		dataType: string
+		sourceColumn: Libellé région
+
+	column Commentaire
+		dataType: string
+		sourceColumn: Commentaire
+
+	partition 'Région' = m
+		mode: import
+		source =
+				let
+					Source = Excel.Workbook(File.Contents(CheminFichiers & "Regions.xlsx"), null, true),
+					Feuille = Source{[Item="Regions",Kind="Sheet"]}[Data]
+				in
+					Feuille

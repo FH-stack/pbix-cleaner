@@ -1,0 +1,17 @@
+table 'Paramètres'
+
+	column Valeur
+		dataType: string
+		sourceColumn: Valeur
+
+	column Description
+		dataType: string
+		sourceColumn: Description
+
+	partition 'Paramètres' = m
+		mode: import
+		source =
+				let
+					Source = #table({"Valeur", "Description"}, {{100, "Seuil"}})
+				in
+					Source

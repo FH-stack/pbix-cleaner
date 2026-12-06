@@ -31,7 +31,7 @@ Ce sont les cas qui produisent des faux « inutilisés » dans les outils naïfs
 - **RLS / OLS** : les expressions de filtre des rôles utilisent des colonnes. C'est configurable (`--no-rls`), mais activé par défaut.
 - **Auto date/time** (`LocalDateTable_*`, `variation`) : la table cachée suit sa colonne date. Ce cas est signalé comme point d'optimisation.
 - **groupByColumn** (`relatedColumnDetails`), format string dynamique, `detailRowsDefinition`, KPI, **fonctions DAX (UDF)**.
-- **Power Query** : les requêtes et paramètres (`expressions.tmdl`) référencés par les partitions M (`#"Nom"` ou `Nom`), en ignorant les chaînes, les commentaires et les étapes locales du `let`.
+- **Power Query** : les requêtes et paramètres (`expressions.tmdl`) référencés par les partitions M (`#"Nom"` ou `Nom`), en ignorant les chaînes, les commentaires et les étapes locales du `let` (seulement celles du `let` le plus externe : un `let` imbriqué dans une colonne ajoutée, un `each`, une fonction ou un `if` ne masque pas la requête). Identifiants Unicode (`Région`), noms lus dynamiquement (`Expression.Evaluate`, `#shared`), tables chargées lues par une autre requête : colonnes citées seulement pour `Table.NestedJoin` + développement, `Table.SelectColumns`, `Q[Col]`, `Q{[Clé=..]}[Col]` ; toutes les colonnes sinon (`Table.Combine`, `Table.Join`, étape qui part de la table…). Dans le doute, l'objet est compté comme utilisé. Formes couvertes : fixture `tests/fixtures/PowerQueryDemo` (`tests/test_mquery.py`).
 
 ### 1.3 Côté rapport
 

@@ -1,0 +1,29 @@
+table Clients
+
+	column Client
+		dataType: string
+		sourceColumn: Client
+
+	column 'Code région'
+		dataType: string
+		sourceColumn: Code région
+
+	column 'Libellé région'
+		dataType: string
+		sourceColumn: Libellé région
+
+	column Actif
+		dataType: string
+		sourceColumn: Actif
+
+	partition Clients = m
+		mode: import
+		source =
+				let
+					Source = Excel.Workbook(File.Contents(CheminFichiers & "Clients.xlsx"), null, true),
+					Brut = Source{[Item="Clients",Kind="Sheet"]}[Data],
+					Nettoyé = fnNettoyer(Brut),
+					Fusion = Table.NestedJoin(Nettoyé, {"Code région"}, Région, {"Code région"}, "R", JoinKind.LeftOuter),
+					Développé = Table.ExpandTableColumn(Fusion, "R", {"Libellé région"}, {"Libellé région"})
+				in
+					Développé

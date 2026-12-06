@@ -1,0 +1,18 @@
+table Annexe1
+
+	column 'Nature de voie'
+		dataType: string
+		sourceColumn: Nature de voie
+
+	column 'Code voie'
+		dataType: string
+		sourceColumn: Code voie
+
+	partition Annexe1 = m
+		mode: import
+		source =
+				let
+					Source = Excel.Workbook(File.Contents(CheminFichiers & "Annexe1.xlsx"), null, true),
+					Feuille = Source{[Item="Annexe1",Kind="Sheet"]}[Data]
+				in
+					Feuille

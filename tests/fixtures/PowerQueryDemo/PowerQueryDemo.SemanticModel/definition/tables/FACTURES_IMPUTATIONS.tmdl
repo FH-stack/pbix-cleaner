@@ -1,0 +1,29 @@
+table FACTURES_IMPUTATIONS
+
+	column Facture
+		dataType: string
+		sourceColumn: Facture
+
+	column Voie
+		dataType: string
+		sourceColumn: Voie
+
+	column Nature
+		dataType: string
+		sourceColumn: Nature
+
+	partition FACTURES_IMPUTATIONS = m
+		mode: import
+		source =
+				let
+					Source = Sql.Database(Serveur, "DATAMART"),
+					Factures = Source{[Schema="dbo",Item="FACTURES_IMPUTATIONS"]}[Data],
+					#"Nature ajoutée" = Table.AddColumn(Factures, "Nature", each
+						let
+							Annexe1 = Annexe1,
+							Natures = List.Transform(Table.ToRecords(Annexe1), each _[Nature de voie]),
+							Trouvée = List.First(List.Select(Natures, (n) => Text.Contains([Voie], n)), null)
+						in
+							Trouvée, type text)
+				in
+					#"Nature ajoutée"

@@ -619,7 +619,190 @@ def build_legacy():
     wj(root / "report.json", report)
 
 
+# ---------------------------------------------------------------- Power Query
+PQ = Path(__file__).parent / "fixtures" / "PowerQueryDemo" / "PowerQueryDemo.SemanticModel"
+
+
+def _pq_table(name: str, columns: list[str], m: str) -> str:
+    q = f"'{name}'" if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) else name
+    out = [f"table {q}", ""]
+    for c in columns:
+        cq = f"'{c}'" if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", c) else c
+        out += [f"    column {cq}", "        dataType: string", f"        sourceColumn: {c}", ""]
+    out += [f"    partition {q} = m", "        mode: import", "        source ="]
+    out += ["                " + line for line in m.strip("\n").splitlines()]
+    return "\n".join(out) + "\n"
+
+
+# Real-world Power Query shapes (model only, no report): every table below is
+# read by another query in a different way, except the "control" ones
+# (Archive, Calendrier) that are only named in a comment, a string or a
+# step of the same name - those must stay "inutilisée".
+PQ_TABLES = {
+    # das2 V9: Annexe1 read in a nested let of an added column (Annexe1 = Annexe1)
+    "FACTURES_IMPUTATIONS": (["Facture", "Voie", "Nature"], """
+let
+    Source = Sql.Database(Serveur, "DATAMART"),
+    Factures = Source{[Schema="dbo",Item="FACTURES_IMPUTATIONS"]}[Data],
+    #"Nature ajoutée" = Table.AddColumn(Factures, "Nature", each
+        let
+            Annexe1 = Annexe1,
+            Natures = List.Transform(Table.ToRecords(Annexe1), each _[Nature de voie]),
+            Trouvée = List.First(List.Select(Natures, (n) => Text.Contains([Voie], n)), null)
+        in
+            Trouvée, type text)
+in
+    #"Nature ajoutée"
+"""),
+    "Annexe1": (["Nature de voie", "Code voie"], """
+let
+    Source = Excel.Workbook(File.Contents(CheminFichiers & "Annexe1.xlsx"), null, true),
+    Feuille = Source{[Item="Annexe1",Kind="Sheet"]}[Data]
+in
+    Feuille
+"""),
+    # Unicode identifier without #"..." + nested join on a key, one column expanded
+    "Région": (["Code région", "Libellé région", "Commentaire"], """
+let
+    Source = Excel.Workbook(File.Contents(CheminFichiers & "Regions.xlsx"), null, true),
+    Feuille = Source{[Item="Regions",Kind="Sheet"]}[Data]
+in
+    Feuille
+"""),
+    "Clients": (["Client", "Code région", "Libellé région", "Actif"], """
+let
+    Source = Excel.Workbook(File.Contents(CheminFichiers & "Clients.xlsx"), null, true),
+    Brut = Source{[Item="Clients",Kind="Sheet"]}[Data],
+    Nettoyé = fnNettoyer(Brut),
+    Fusion = Table.NestedJoin(Nettoyé, {"Code région"}, Région, {"Code région"}, "R", JoinKind.LeftOuter),
+    Développé = Table.ExpandTableColumn(Fusion, "R", {"Libellé région"}, {"Libellé région"})
+in
+    Développé
+"""),
+    # append of two loaded queries (#"..." names)
+    "Ventes 2023": (["Date", "Montant", "Canal"], """
+let
+    Source = Csv.Document(File.Contents(CheminFichiers & "ventes2023.csv"))
+in
+    Source
+"""),
+    "Ventes 2024": (["Date", "Montant", "Canal"], """
+let
+    Source = Csv.Document(File.Contents(CheminFichiers & "ventes2024.csv"))
+in
+    Source
+"""),
+    "Ventes": (["Date", "Montant", "Canal"], """
+let
+    Source = Table.Combine({#"Ventes 2023", #"Ventes 2024"})
+in
+    Source
+"""),
+    "Commandes": (["Commande", "CodePays", "Pays", "TVA", "Client"], """
+let
+    // Archive : ancienne source, plus utilisée (AncienServeur)
+    Source = Sql.Database(Serveur, "DATAMART"){[Schema="dbo",Item="Commandes"]}[Data],
+    Calendrier = List.Dates(#date(2024, 1, 1), 366, #duration(1, 0, 0, 0)),
+    Note = "Archive",
+    Seuil = Paramètres[Valeur]{0},
+    Filtrées = Table.SelectRows(Source, each [Montant] >= Seuil),
+    AvecPays = Table.Join(Filtrées, "CodePays", Pays, "Code"),
+    AvecTVA = Table.AddColumn(AvecPays, "TVA", each Taux{[Code=[CodePays]]}[Taux]),
+    Taux2 = (r) => let Pays = Pays in Table.RowCount(Pays),
+    Actifs = Table.NestedJoin(AvecTVA, {"Client"}, #"Clients actifs", {"Client"}, "A", JoinKind.Inner),
+    Fin = Table.RemoveColumns(Actifs, {"A"})
+in
+    Fin
+"""),
+    "Pays": (["Code", "Nom", "Continent"], """
+let
+    Source = #table({"Code", "Nom", "Continent"}, {{"FR", "France", "Europe"}})
+in
+    Source
+"""),
+    "Taux": (["Code", "Taux", "Ancien taux"], """
+let
+    Source = #table({"Code", "Taux", "Ancien taux"}, {{"FR", 0.2, 0.196}})
+in
+    Source
+"""),
+    "Paramètres": (["Valeur", "Description"], """
+let
+    Source = #table({"Valeur", "Description"}, {{100, "Seuil"}})
+in
+    Source
+"""),
+    # read by name at run time
+    "Taux TVA": (["Taux"], """
+let
+    Source = #table({"Taux"}, {{0.2}})
+in
+    Source
+"""),
+    "Dynamique": (["Taux"], """
+let
+    Source = Record.Field(#shared, "Taux TVA")
+in
+    Source
+"""),
+    # controls: never really read
+    "Archive": (["Ligne"], """
+let
+    Source = #table({"Ligne"}, {{1}})
+in
+    Source
+"""),
+    "Calendrier": (["Date"], """
+let
+    Source = #table({"Date"}, {{#date(2024, 1, 1)}})
+in
+    Source
+"""),
+}
+
+PQ_EXPRESSIONS = """
+expression Serveur = "sql-prod.contoso.local" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+expression CheminFichiers = "C:\\Data\\" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+expression AncienServeur = "sql-old" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+
+expression fnNettoyer =
+        (t as table) as table =>
+        let
+            Typée = Table.TransformColumnTypes(t, {{"Client", type text}}),
+            Sans = Table.SelectRows(Typée, each [Client] <> null)
+        in
+            Sans
+
+expression fnObsolete =
+        (t as table) => Table.FirstN(t, 10)
+
+expression 'Clients actifs' =
+        let
+            Source = Clients,
+            Actifs = Table.SelectRows(Source, each [Actif] = "Oui")
+        in
+            Actifs
+"""
+
+
+def build_powerquery():
+    root = PQ.parent
+    if root.exists():
+        shutil.rmtree(root)
+    wj(PQ / "definition.pbism", {"version": "4.0", "settings": {}})
+    d = PQ / "definition"
+    w(d / "database.tmdl", "database\n    compatibilityLevel: 1601\n")
+    refs = "\n".join(f"ref table '{n}'" for n in PQ_TABLES)
+    w(d / "model.tmdl", f"model Model\n    culture: fr-FR\n\n{refs}\n")
+    w(d / "expressions.tmdl", PQ_EXPRESSIONS)
+    for name, (columns, m) in PQ_TABLES.items():
+        w(d / "tables" / f"{name}.tmdl", _pq_table(name, columns, m))
+
+
 if __name__ == "__main__":
     build()
     build_legacy()
+    build_powerquery()
     print(f"fixture written to {ROOT}")

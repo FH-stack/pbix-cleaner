@@ -1,0 +1,18 @@
+model Model
+	culture: fr-FR
+
+ref table 'FACTURES_IMPUTATIONS'
+ref table 'Annexe1'
+ref table 'Région'
+ref table 'Clients'
+ref table 'Ventes 2023'
+ref table 'Ventes 2024'
+ref table 'Ventes'
+ref table 'Commandes'
+ref table 'Pays'
+ref table 'Taux'
+ref table 'Paramètres'
+ref table 'Taux TVA'
+ref table 'Dynamique'
+ref table 'Archive'
+ref table 'Calendrier'
