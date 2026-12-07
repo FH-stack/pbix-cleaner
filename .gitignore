@@ -6,3 +6,6 @@ build/
 node_modules/
 webapp/dist/
 .vercel/
+
+# Fichiers de travail du skill design-taste-frontend
+.taste-skill/
