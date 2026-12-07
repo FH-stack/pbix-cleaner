@@ -3,3 +3,6 @@ __pycache__/
 .venv/
 .pytest_cache/
 build/
+node_modules/
+webapp/dist/
+.vercel/

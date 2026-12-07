@@ -1,0 +1,14 @@
+{
+  "name": "pbicleaner-web",
+  "private": true,
+  "description": "Version web de pbicleaner (analyse dans le navigateur, Pyodide). La version locale Python n'utilise pas ce fichier.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node webapp/build.mjs",
+    "dev": "node webapp/build.mjs && npx --yes serve webapp/dist -l 3000"
+  },
+  "devDependencies": {
+    "pyodide": "314.0.8"
+  }
+}
