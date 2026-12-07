@@ -19,6 +19,10 @@ Avant toute écriture, une sauvegarde est créée dans `_pbicleaner_backups`. Si
 
 L'application n'utilise que la bibliothèque standard de Python (aucun exécutable tiers), ce qui la rend compatible avec les postes verrouillés (Device Guard). Si la commande `pbicleaner` est bloquée, utilise `python -m pbicleaner`.
 
+## Version web (en ligne)
+
+Le dossier [`webapp/`](webapp/README.md) contient une version en ligne, publiable sur Vercel : on y dépose un .pbix, .pbit, .vpax ou un dossier .pbip, et l'analyse se fait **dans le navigateur** (le fichier n'est envoyé nulle part). Elle réutilise le même code et la même interface ; la version locale ci-dessus reste inchangée.
+
 ## Fichiers .pbix (comme Measure Killer)
 
 pbicleaner lit le modèle **directement dans le fichier .pbix**, sans Power BI Desktop ni PowerShell (décompression XPress9 en Python pur, puis lecture de la définition du modèle `metadata.sqlitedb`). Il suffit de choisir le fichier : mesures, colonnes, relations, RLS, **tailles**, visuels. Cela marche aussi sur un PC protégé par Device Guard.
