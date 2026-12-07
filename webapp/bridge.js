@@ -65,7 +65,7 @@ function pick(mode){
   const inp = document.createElement("input");
   inp.type = "file";
   if(mode === "folder"){ inp.webkitdirectory = true; inp.multiple = true; }
-  else inp.accept = ".pbix,.pbit,.vpax,.bim,.zip";
+  else inp.accept = ".pbix,.pbit,.vpax,.zip";
   inp.onchange = () => {
     const list = [...inp.files];
     if(!list.length) return;

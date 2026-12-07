@@ -27,7 +27,7 @@ from pbicleaner.web.payload import build_payload
 WORK = Path("/work")
 OUT = Path("/out")
 BACKUPS = "_pbicleaner_backups"
-SINGLE = (".pbix", ".pbit", ".vpax", ".bim")
+SINGLE = (".pbix", ".pbit", ".vpax")
 _last: dict = {}
 _session = {"n": 0, "root": None, "display": ""}
 
@@ -86,7 +86,7 @@ def _find_target(root: Path) -> Path:
     singles = sorted((p for p in files if p.suffix.lower() in SINGLE), key=lambda p: (len(p.parts), str(p)))
     if singles:
         return singles[0]
-    raise UserError("Aucun rapport Power BI trouvé. Dépose un .pbix, .pbit, .vpax, .bim, un dossier de projet "
+    raise UserError("Aucun rapport Power BI trouvé. Dépose un .pbix, .pbit, .vpax, un dossier de projet "
                     ".pbip ou un .zip de ce dossier.")
 
 

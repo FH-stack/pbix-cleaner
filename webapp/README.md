@@ -24,7 +24,7 @@ Version en ligne de pbicleaner, publiable sur Vercel. **La version locale (`Lanc
 | --- | --- |
 | dossier de projet `.pbip` (ou son `.zip`) | analyse complète, optimisation, dossiers de mesures, suppression du cache de données, puis **téléchargement du projet modifié (.zip)** |
 | `.pbix` | analyse (lecture seule, modèle lu dans le fichier), copie `.pbit` sans données |
-| `.pbit`, `.vpax`, `.bim` | analyse |
+| `.pbit`, `.vpax` | analyse |
 
 Uniquement dans la version locale : lire un .pbix **ouvert dans Power BI Desktop** et le modifier directement.
 
