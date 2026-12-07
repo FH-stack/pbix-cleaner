@@ -75,7 +75,10 @@ def test_analyze_pbix_without_desktop(pbix):
     res = analyze(pbix)
     assert res.project.model.source_format == "pbix"
     assert res.unused("measure") == ["measure:Sales[Dead]"]
-    assert "column:Sales[Old Col]" in res.unused("column")
+    # Product's query is `Source = Sales` (whole table read): since the M analyzer
+    # rewrite, every Sales column is protected, so Old Col is kept.
+    assert "column:Sales[Old Col]" not in res.unused("column")
+    assert "column:Product[Upper]" in res.unused("column")
     assert "column:Product[Sort]" not in res.unused("column")  # sort-by column of a used column
     assert not any(f.rule == "BROKEN_REFERENCE" for f in res.findings)
     assert not res.summary()["warnings"]
