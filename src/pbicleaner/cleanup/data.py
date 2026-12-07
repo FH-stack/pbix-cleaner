@@ -104,10 +104,10 @@ def data_status(path: str | Path, live_info: Optional[dict] = None) -> dict:
         return {"kind": "pbit", "has_data": False, "size": 0, "supported": False, "files": [],
                 "message": "Un modèle .pbit ne contient jamais de données : rien à supprimer."}
     if suffix == ".pbix":
-        return {"kind": "pbix", "has_data": True, "size": _pbix_data_size(p), "supported": False, "pbix": str(p),
-                "files": [], "message": (
-                    "Les données d'un .pbix sont compressées dans le fichier : ouvre-le dans Power BI Desktop "
-                    "pour que pbicleaner puisse les supprimer, ou enregistre-le en projet (.pbip).")}
+        size = _pbix_data_size(p)
+        return {"kind": "pbix", "has_data": bool(size), "size": size, "supported": size is not None and size > 0,
+                "pbix": str(p), "files": [],
+                "message": None if size else "Ce .pbix ne contient pas de données importées (rapport connecté en direct)."}
     if suffix in (".vpax", ".bim"):
         return {"kind": suffix[1:], "has_data": False, "size": 0, "supported": False, "files": [],
                 "message": "Ce fichier ne contient que la structure du modèle, pas de données."}
@@ -222,22 +222,43 @@ def write_pbit(pbix: Path | str, schema: dict, out: Path | str | None = None) ->
     return out
 
 
-def pbit_from_live(live_info: dict, fetch=None) -> dict:
-    """Write a data-free .pbit next to a .pbix opened in Power BI Desktop (read-only for Desktop)."""
-    from ..loaders import live
+def pbit_from_pbix(pbix: str | Path | None, live_info: Optional[dict] = None, fetch=None) -> dict:
+    """Write a data-free .pbit next to a .pbix; the .pbix itself is never modified.
 
-    pbix = live_info.get("pbix")
+    The model definition comes from Power BI Desktop when the file is open there
+    (exact TOM serialisation), otherwise from the .pbix file itself (offline read).
+    """
+    from ..loaders import live
+    from ..loaders.pbix_model import PbixModelError, read_pbix_model
+
+    pbix = pbix or (live_info or {}).get("pbix")
     if not pbix or not Path(pbix).is_file():
         raise DataError("Fichier .pbix introuvable : ouvre-le dans pbicleaner par son chemin (.pbix) "
                         "pour que le rapport soit repris dans le .pbit.")
-    if fetch is None:
-        bim, _ = live.fetch_model(live_info["port"], live_info.get("exe_dir"), use_cache=False)
-    else:
-        bim = fetch(live_info["port"], live_info.get("exe_dir"))
+    bim = None
+    source = "fichier"
+    if live_info and live_info.get("port"):
+        try:
+            if fetch is None:
+                bim, _ = live.fetch_model(live_info["port"], live_info.get("exe_dir"), use_cache=False)
+            else:
+                bim = fetch(live_info["port"], live_info.get("exe_dir"))
+            source = "desktop"
+        except live.LiveError:
+            bim = None
+    if bim is None:
+        try:
+            bim, _ = read_pbix_model(pbix)
+        except PbixModelError as exc:
+            raise DataError(f"Lecture du modèle du .pbix impossible : {exc}") from exc
     out = write_pbit(pbix, bim)
     size = _pbix_data_size(Path(pbix)) or 0
     return {"pbit": str(out), "size": out.stat().st_size, "pbix_size": Path(pbix).stat().st_size,
-            "freed": size, "removed": [], "backup": None, "live": True}
+            "freed": size, "removed": [], "backup": None, "live": True, "source": source}
+
+
+def pbit_from_live(live_info: dict, fetch=None) -> dict:
+    return pbit_from_pbix(None, live_info, fetch)
 
 
 def is_data_backup(backup: Path) -> bool:

@@ -80,8 +80,9 @@ def test_pbix_not_open(tmp_path, monkeypatch):
     monkeypatch.setattr(live, "IS_WINDOWS", True)
     monkeypatch.setattr(live, "discover", lambda: {"available": True, "instances": []})
     res = analyze(p)
+    # not open in Desktop: the model is read from the file itself (unreadable here: fake DataModel)
     assert res.project.model is None
-    assert any("pas ouvert dans Power BI Desktop" in w for w in res.summary()["warnings"])
+    assert any("modèle du .pbix illisible" in w for w in res.summary()["warnings"])
 
 
 def test_vpax(tmp_path):

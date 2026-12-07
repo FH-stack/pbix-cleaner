@@ -24,7 +24,7 @@ from typing import Any
 
 from .. import __version__
 from ..analysis.analyzer import AnalysisOptions, analyze
-from ..cleanup.data import DataError, clear_project_data, pbit_from_live, data_status, is_data_backup
+from ..cleanup.data import DataError, clear_project_data, pbit_from_pbix, data_status, is_data_backup
 from ..cleanup.runner import execute, preview, restore_backup
 from ..export import default_name, export_html, export_xlsx
 from ..loaders import live
@@ -228,14 +228,15 @@ class Handler(BaseHTTPRequestHandler):
                 path = body["path"]
                 info = body.get("live")
                 try:
-                    if info and info.get("port"):
-                        res = pbit_from_live(info)
+                    if (info and info.get("port")) or path.strip().strip('"').lower().endswith(".pbix"):
+                        pbix = path.strip().strip('"') if path.strip().strip('"').lower().endswith(".pbix") else None
+                        res = pbit_from_pbix(pbix, info)
                     else:
                         res = clear_project_data(path, backup=body.get("backup", True))
                 except (DataError, live.LiveError) as exc:
                     self._json({"error": str(exc)}, 400)
                     return
-                if info:
+                if res.get("pbit"):
                     res["status"] = dict(data_status(path, info), pbit=res["pbit"])
                 else:
                     res["status"] = data_status(path)

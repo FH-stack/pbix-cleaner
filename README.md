@@ -21,15 +21,15 @@ L'application n'utilise que la bibliothèque standard de Python (aucun exécutab
 
 ## Fichiers .pbix (comme Measure Killer)
 
-Le modèle stocké dans un .pbix est compressé et illisible hors ligne. pbicleaner le lit donc **dans Power BI Desktop ouvert** :
+pbicleaner lit le modèle **directement dans le fichier .pbix**, sans Power BI Desktop ni PowerShell (décompression XPress9 en Python pur, puis lecture de la définition du modèle `metadata.sqlitedb`). Il suffit de choisir le fichier : mesures, colonnes, relations, RLS, **tailles**, visuels. Cela marche aussi sur un PC protégé par Device Guard.
 
-1. ouvre le .pbix dans Power BI Desktop ;
-2. dans pbicleaner, clique dessus dans « Ouverts dans Power BI Desktop » (ou choisis le fichier .pbix) ;
-3. l'analyse est complète : mesures, colonnes, relations, RLS, **tailles mémoire**, visuels.
+Si le .pbix est **ouvert dans Power BI Desktop** et que PowerShell est utilisable, pbicleaner lit plutôt le modèle ouvert (version non enregistrée comprise) ; sinon il lit le fichier, sans message d'erreur.
 
 Optimisation d'un .pbix ouvert : Power BI Desktop n'autorise les outils externes qu'à **supprimer des mesures** et **masquer** tables et colonnes. Une simulation en mémoire est faite d'abord, puis les changements sont envoyés à Power BI Desktop : **Fichier › Enregistrer** pour les garder, ou ferme sans enregistrer pour tout annuler. Pour supprimer aussi colonnes et tables, enregistre le rapport en .pbip.
 
 La lecture passe d'abord par Windows PowerShell (composants Microsoft TOM). Si PowerShell est en mode restreint (« ConstrainedLanguage », fréquent avec Device Guard) ou si Power BI Desktop est la version Microsoft Store, pbicleaner lit le modèle directement dans le dossier de travail de Power BI Desktop (`metadata.sqlitedb`) : l'analyse est complète mais en **lecture seule** (pas d'optimisation directe, tailles limitées aux dictionnaires de colonnes). Pour optimiser, enregistre le fichier en .pbip.
+
+Un .pbix lu depuis le fichier est analysé en **lecture seule** : pour supprimer des objets, ouvre-le dans Power BI Desktop (si PowerShell n'est pas restreint) ou enregistre-le en .pbip. Durée de lecture : environ 1 s par 5 à 10 Mo de modèle décompressé.
 
 En ligne de commande : `python -m pbicleaner desktop` liste les fichiers ouverts, puis `python -m pbicleaner analyze "C:\BI\Ventes.pbix"`.
 
@@ -38,7 +38,7 @@ En ligne de commande : `python -m pbicleaner desktop` liste les fichiers ouverts
 Onglet **Données** de l'application : retire les données importées d'un projet et garde tout le reste (requêtes Power Query, tables, mesures, relations, rapport). Le projet devient léger, à partager ou à archiver ; à la prochaine ouverture dans Power BI Desktop le modèle est vide, **Actualiser** recharge les données depuis les sources.
 
 - **.pbip** : le fichier `*.SemanticModel/.pbi/cache.abf` est retiré. Par défaut il est déplacé dans `_pbicleaner_backups` (bouton « Restaurer » pour annuler) ; décoche l'option pour le supprimer définitivement. Ferme le projet dans Power BI Desktop avant.
-- **.pbix ouvert dans Power BI Desktop** : pbicleaner écrit à côté une copie `Ventes (sans données).pbit` (modèle Power BI : rapport + définition du modèle, sans données). Le .pbix d'origine n'est pas modifié. Même limite PowerShell que la lecture d'un .pbix ; pas encore testé sur un vrai poste Windows. Un .pbix fermé ne peut pas être traité (son modèle compressé n'est lisible que par Power BI Desktop).
+- **.pbix** (ouvert dans Power BI Desktop ou non) : pbicleaner écrit à côté une copie `Ventes (sans données).pbit` (modèle Power BI : rapport + définition du modèle, sans données). Le .pbix d'origine n'est pas modifié. `python -m pbicleaner clear-data Ventes.pbix` fait la même chose.
 - **.pbit** : un modèle ne contient jamais de données.
 - Les tables saisies à la main (« Entrer des données ») gardent leurs lignes : elles font partie de la définition du modèle.
 

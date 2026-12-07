@@ -6,9 +6,9 @@ Supported inputs
   * a ``*.Report`` folder (PBIR or legacy ``report.json``); its
     ``definition.pbir`` ``byPath`` reference is followed to find the model
   * ``.pbit``: Report/Layout + DataModelSchema (full offline analysis)
-  * ``.pbix``: report layout + model read from Power BI Desktop when the file
-    is open there (see ``live.py``); otherwise report only (the stored model is
-    an XPress9-compressed VertiPaq backup, not readable offline)
+  * ``.pbix``: report layout + model, read from Power BI Desktop when the file
+    is open there (see ``live.py``), otherwise from the file itself
+    (``pbix_model.py``: XPress9 + metadata.sqlitedb, read-only)
   * ``localhost:<port>``: model of an open Power BI Desktop instance
   * ``.vpax`` (DAX Studio / Bravo / Tabular Editor export): model + sizes
 """
@@ -35,6 +35,7 @@ class Project:
     reports: list[Report] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     live: Optional[dict] = None  # {port, pbix, exe_dir, bim} when read from Power BI Desktop
+    pbix_bim: Optional[dict] = None  # TMSL rebuilt from the .pbix file (offline read)
 
 
 LIVE_PREFIXES = ("localhost:", "pbidesktop:")
@@ -163,18 +164,30 @@ def _load_pbix(path: Path, proj: Project) -> None:
     if live.IS_WINDOWS:
         inst = live.find_instance_for(path)
         if inst:
+            n = len(proj.warnings)
             _attach_live(proj, inst, pbix=path)
-            return
+            if proj.model is not None:
+                return
+            # Desktop unreachable (e.g. PowerShell restricted): read the file instead
+            del proj.warnings[n:]
+    _load_pbix_offline(path, proj)
+
+
+def _load_pbix_offline(path: Path, proj: Project) -> None:
+    """Model read from the .pbix file itself (no Power BI Desktop needed): read-only analysis."""
+    from .pbix_model import PbixModelError, read_pbix_model
+
+    try:
+        bim, sizes = read_pbix_model(path)
+    except (PbixModelError, OSError, zipfile.BadZipFile) as exc:
         proj.warnings.append(
-            f"« {path.name} » n'est pas ouvert dans Power BI Desktop : seul le rapport a été analysé. "
-            "Ouvre-le dans Power BI Desktop puis relance l'analyse pour lire aussi le modèle "
-            "(mesures, colonnes, relations, RLS), comme Measure Killer."
-        )
-    else:
-        proj.warnings.append(
-            "le modèle d'un .pbix est compressé (VertiPaq) et ne peut être lu que depuis Power BI Desktop "
-            "ouvert, sous Windows. Seul le rapport a été analysé."
-        )
+            f"modèle du .pbix illisible : {exc} Seul le rapport a été analysé. Ouvre le fichier dans "
+            "Power BI Desktop puis relance l'analyse, ou enregistre-le en projet (.pbip).")
+        return
+    proj.model = load_bim_dict(bim, source_format="pbix")
+    proj.model.name = path.stem
+    proj.model.sizes = sizes
+    proj.pbix_bim = bim
 
 
 def _attach_live(proj: Project, inst: dict, pbix: Optional[Path] = None) -> None:
