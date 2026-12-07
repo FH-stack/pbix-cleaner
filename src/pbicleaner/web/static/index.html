@@ -5,148 +5,293 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>pbicleaner</title>
 <style>
+/* pbicleaner — interface locale.
+   Fond chaud et clair, cartes blanches très arrondies, encre presque noire pour l'action,
+   un seul accent orange pour ce qui demande l'attention. Pas de police à télécharger :
+   Segoe UI Variable sur Windows, système ailleurs. */
 :root{
-  --bg:#f5f6fa; --surface:#ffffff; --surface-2:#f0f2f7; --border:#e3e6ee; --text:#1c2033; --muted:#6b7189;
-  --primary:#5b4fe0; --primary-2:#efedff; --primary-text:#ffffff;
-  --ok:#14945d; --ok-bg:#e5f6ee; --warn:#b26a00; --warn-bg:#fff3dc; --err:#d03a3a; --err-bg:#fde8e8;
-  --info:#2f6fd6; --info-bg:#e6efff; --shadow:0 1px 2px rgba(20,24,40,.06),0 4px 16px rgba(20,24,40,.06);
-  --radius:14px; --mono:ui-monospace,"Cascadia Code",Consolas,monospace;
+  --bg:#f1f0ed; --surface:#ffffff; --surface-2:#f6f5f2; --surface-3:#ecebe7; --border:#e6e4df; --line:#efeee9;
+  --text:#17171a; --muted:#8a8882; --soft:#b9b7b1;
+  --ink:#17171a; --ink-text:#ffffff; --ink-soft:#2a2a2e;
+  --primary:#17171a; --primary-2:#efeeea; --primary-text:#ffffff;
+  --accent:#ee6a2c; --accent-2:#fdebe1; --accent-ink:#c4501a;
+  --ok:#24935f; --ok-bg:#e4f3ea; --warn:#b5741a; --warn-bg:#fbefd9; --err:#d2433b; --err-bg:#fbe7e4;
+  --info:#55606e; --info-bg:#eceef0;
+  --shadow:0 1px 0 rgba(23,23,26,.03); --shadow-pop:0 18px 50px -12px rgba(23,23,26,.22),0 2px 6px rgba(23,23,26,.06);
+  --radius:20px; --radius-sm:14px; --head-h:118px;
+  --sans:"Segoe UI Variable Text","Segoe UI Variable","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Roboto,sans-serif;
+  --display:"Segoe UI Variable Display","Segoe UI Variable","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Roboto,sans-serif;
+  --mono:ui-monospace,"Cascadia Code","Cascadia Mono",Consolas,monospace;
+  color-scheme:light;
 }
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
-  --bg:#12141c; --surface:#1a1d28; --surface-2:#222636; --border:#2c3144; --text:#e8eaf3; --muted:#9aa0b8;
-  --primary:#8a7fff; --primary-2:#2a2752; --ok:#3ccf8e; --ok-bg:#163327; --warn:#f0b350; --warn-bg:#3a2e14;
-  --err:#ff6b6b; --err-bg:#3d1c1f; --info:#6ea5ff; --info-bg:#1a2944; --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
+  --bg:#0e0e10; --surface:#18181b; --surface-2:#1f1f23; --surface-3:#27272c; --border:#2a2a2f; --line:#222226;
+  --text:#f1f0ed; --muted:#8f8d88; --soft:#55544f;
+  --ink:#f1f0ed; --ink-text:#17171a; --ink-soft:#d9d8d4;
+  --primary:#f1f0ed; --primary-2:#26262b; --primary-text:#17171a;
+  --accent:#f47a3f; --accent-2:#3a2216; --accent-ink:#ff9a66;
+  --ok:#4cc38a; --ok-bg:#15291f; --warn:#e5a54a; --warn-bg:#33270f; --err:#ff6a5f; --err-bg:#3a1a18;
+  --info:#a3acb8; --info-bg:#23262b;
+  --shadow:none; --shadow-pop:0 18px 50px -12px rgba(0,0,0,.6); color-scheme:dark;
 }}
 :root[data-theme="dark"]{
-  --bg:#12141c; --surface:#1a1d28; --surface-2:#222636; --border:#2c3144; --text:#e8eaf3; --muted:#9aa0b8;
-  --primary:#8a7fff; --primary-2:#2a2752; --ok:#3ccf8e; --ok-bg:#163327; --warn:#f0b350; --warn-bg:#3a2e14;
-  --err:#ff6b6b; --err-bg:#3d1c1f; --info:#6ea5ff; --info-bg:#1a2944; --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
+  --bg:#0e0e10; --surface:#18181b; --surface-2:#1f1f23; --surface-3:#27272c; --border:#2a2a2f; --line:#222226;
+  --text:#f1f0ed; --muted:#8f8d88; --soft:#55544f;
+  --ink:#f1f0ed; --ink-text:#17171a; --ink-soft:#d9d8d4;
+  --primary:#f1f0ed; --primary-2:#26262b; --primary-text:#17171a;
+  --accent:#f47a3f; --accent-2:#3a2216; --accent-ink:#ff9a66;
+  --ok:#4cc38a; --ok-bg:#15291f; --warn:#e5a54a; --warn-bg:#33270f; --err:#ff6a5f; --err-bg:#3a1a18;
+  --info:#a3acb8; --info-bg:#23262b;
+  --shadow:none; --shadow-pop:0 18px 50px -12px rgba(0,0,0,.6); color-scheme:dark;
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI Variable","Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 0}
 button,input,select{font:inherit;color:inherit}
-a{color:var(--primary)}
-.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--border)}
-.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;letter-spacing:-.01em;cursor:pointer}
-.logo-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--primary),#c04fe0);display:grid;place-items:center;color:#fff;font-size:15px}
-.path{flex:1;min-width:0;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);background:var(--surface);padding:8px 14px;border-radius:10px;cursor:pointer;font-weight:600;transition:.15s}
-.btn:hover{border-color:var(--primary)}
-.btn.primary{background:var(--primary);color:var(--primary-text);border-color:var(--primary)}
-.btn.primary:hover{filter:brightness(1.08)}
+a{color:var(--accent-ink)}
+svg.i{width:16px;height:16px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+::selection{background:var(--accent-2);color:var(--text)}
+
+/* ---- en-tête ---- */
+.topbar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px)}
+.topbar-row{display:flex;align-items:center;gap:10px;padding:14px 28px;max-width:1400px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:10px;font:600 17px/1 var(--display);letter-spacing:-.02em;cursor:pointer;white-space:nowrap}
+.logo-mark{width:32px;height:32px;border-radius:10px;background:var(--ink);color:var(--ink-text);display:grid;place-items:center}
+.logo-mark svg{width:18px;height:18px}
+.logo .ver{font:500 11.5px/1 var(--sans);color:var(--muted);letter-spacing:0;margin-left:2px}
+.path{flex:1;min-width:0;display:flex;justify-content:center}
+.path span{max-width:100%;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--surface);padding:7px 14px;border-radius:999px;border:1px solid var(--border)}
+.path span.plain{background:none;border:0}
+.navbar{display:flex;gap:4px;padding:5px;background:var(--surface);border-radius:999px;border:1px solid var(--border);width:max-content;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.navbar::-webkit-scrollbar{display:none}
+.navwrap{max-width:1400px;margin:0 auto;padding:0 28px 12px;display:flex;justify-content:center}
+.navbar button{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:8px 15px;border-radius:999px;cursor:pointer;color:var(--muted);font-weight:500;white-space:nowrap;transition:background .15s,color .15s}
+.navbar button:hover{color:var(--text);background:var(--surface-2)}
+.navbar button.active{background:var(--ink);color:var(--ink-text)}
+.navbar .count{font-size:11.5px;font-variant-numeric:tabular-nums;color:var(--soft);font-weight:600}
+.navbar button.active .count{color:color-mix(in srgb,var(--ink-text) 60%,transparent)}
+.navbar .count.err{color:var(--err)}
+.navbar button.active .count.err{color:#ff9d94}
+
+/* ---- boutons ---- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--border);background:var(--surface);padding:8px 16px;border-radius:999px;cursor:pointer;font-weight:550;white-space:nowrap;transition:background .15s,border-color .15s,transform .08s,box-shadow .15s}
+.btn:hover{border-color:var(--soft)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--ink);color:var(--ink-text);border-color:var(--ink)}
+.btn.primary:hover{background:var(--ink-soft);border-color:var(--ink-soft)}
+.btn.accent{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn.accent:hover{filter:brightness(1.06)}
 .btn.danger{background:var(--err);border-color:var(--err);color:#fff}
 .btn.ghost{border-color:transparent;background:transparent}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.btn.lg{padding:12px 20px;font-size:15px;border-radius:12px}
-.layout{display:flex;min-height:calc(100vh - 57px)}
-.nav{width:220px;flex-shrink:0;padding:16px 12px;border-right:1px solid var(--border);background:var(--surface)}
-.nav button{display:flex;width:100%;align-items:center;gap:10px;padding:10px 12px;border:0;background:none;border-radius:10px;cursor:pointer;color:var(--muted);font-weight:600;text-align:left}
-.nav button:hover{background:var(--surface-2);color:var(--text)}
-.nav button.active{background:var(--primary-2);color:var(--primary)}
-.nav .count{margin-left:auto;font-size:12px;background:var(--surface-2);padding:1px 8px;border-radius:20px;color:var(--muted)}
-.nav button.active .count{background:var(--surface)}
-main{flex:1;min-width:0;padding:24px 28px 60px;max-width:1320px}
-h1{font-size:24px;margin:0 0 4px;letter-spacing:-.02em}
-h2{font-size:17px;margin:0 0 12px}
-.sub{color:var(--muted);margin:0 0 20px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px}
-.grid{display:grid;gap:16px}
-.g4{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.btn.ghost:hover{background:var(--surface)}
+.btn.icon{width:38px;height:38px;padding:0}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.btn.lg{padding:12px 22px;font-size:15px}
+.btn .go{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.22);margin:-4px -10px -4px 2px}
+.btn.primary .go{background:color-mix(in srgb,var(--ink-text) 18%,transparent)}
+.btn .go svg{width:14px;height:14px}
+
+/* ---- mise en page ---- */
+.layout{display:block}
+.nav{display:none}
+main{max-width:1400px;margin:0 auto;padding:18px 28px 72px}
+h1{font:400 32px/1.15 var(--display);margin:0 0 6px;letter-spacing:-.025em}
+h1.display{font-size:46px;font-weight:400;line-height:1.08;letter-spacing:-.04em;margin-bottom:24px}
+h1.display .second{display:block;color:var(--soft);font-weight:400}
+h2{font:600 15.5px/1.3 var(--display);margin:0 0 12px;letter-spacing:-.01em}
+.sub{color:var(--muted);margin:0 0 22px;max-width:780px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px 22px}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
 .g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
-.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .spacer{flex:1}
-.kpi .label{color:var(--muted);font-size:13px;font-weight:600}
-.kpi .value{font-size:26px;font-weight:700;letter-spacing:-.02em}
-.kpi .value small{font-size:14px;color:var(--muted);font-weight:600}
-.bar{height:6px;background:var(--surface-2);border-radius:6px;overflow:hidden;margin-top:10px}
-.bar>span{display:block;height:100%;background:var(--warn);border-radius:6px}
-.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:600;background:var(--surface-2);color:var(--muted);white-space:nowrap}
-.badge.ok{background:var(--ok-bg);color:var(--ok)} .badge.warn{background:var(--warn-bg);color:var(--warn)}
-.badge.err{background:var(--err-bg);color:var(--err)} .badge.info{background:var(--info-bg);color:var(--info)}
-.badge.pri{background:var(--primary-2);color:var(--primary)}
-.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex-shrink:0}
-.dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)}
+.mb{margin-bottom:14px}
+
+/* ---- chiffres ---- */
+.kpi{display:flex;flex-direction:column;gap:2px;transition:transform .15s,box-shadow .15s}
+.kpi[onclick]:hover{transform:translateY(-2px);box-shadow:var(--shadow-pop)}
+.kpi .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.kpi .ico{width:34px;height:34px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;color:var(--muted)}
+.kpi .label{color:var(--muted);font-size:13px;font-weight:500}
+.kpi .value{font:400 38px/1.05 var(--display);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.kpi .value small{font:500 13px/1 var(--sans);color:var(--muted);letter-spacing:0;margin-left:4px}
+.bar{height:5px;background:var(--surface-3);border-radius:6px;overflow:hidden;margin-top:9px}
+.bar>span{display:block;height:100%;background:var(--accent);border-radius:6px}
+.segs{display:flex;gap:3px;margin-top:14px;height:14px}
+.segs i{flex:1;border-radius:4px;background:var(--surface-3)}
+.segs i.on{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 55%,#fff),var(--accent))}
+.segs i.half{background:color-mix(in srgb,var(--accent) 45%,var(--surface-3))}
+
+/* ---- pastilles ---- */
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--surface-2);color:var(--muted);white-space:nowrap;border:1px solid var(--line)}
+.badge.ok{background:var(--ok-bg);color:var(--ok);border-color:transparent} .badge.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.badge.err{background:var(--err-bg);color:var(--err);border-color:transparent} .badge.info{background:var(--info-bg);color:var(--info);border-color:transparent}
+.badge.pri{background:var(--primary-2);color:var(--text);border-color:transparent}
+.badge.hot{background:var(--accent-2);color:var(--accent-ink);border-color:transparent}
+.badge.ok:before,.badge.warn:before,.badge.err:before,.badge.hot:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0}
+.dot.ok{background:var(--ok)} .dot.warn{background:var(--accent)}
+
+/* ---- vue d'ensemble ---- */
+.flow{display:flex;align-items:flex-end;gap:14px;height:190px;padding:34px 4px 0}
+.flow .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:10px;height:100%;justify-content:flex-end;min-width:0}
+.flow .b{width:min(46px,100%);border-radius:999px;background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 22%,transparent),color-mix(in srgb,var(--accent) 4%,transparent));position:relative;min-height:12px;transition:height .5s cubic-bezier(.2,.8,.2,1)}
+.flow .b.top{background:linear-gradient(180deg,var(--accent),color-mix(in srgb,var(--accent) 25%,transparent))}
+.flow .b .tip{position:absolute;left:50%;top:-30px;transform:translateX(-50%);background:var(--ink);color:var(--ink-text);font-size:11.5px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.flow .b .n{position:absolute;left:50%;top:-22px;transform:translateX(-50%);font-size:11.5px;color:var(--muted);font-weight:600}
+.flow .lab{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.flow .col.top .lab{color:var(--text);font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:18px}
+.tile{background:var(--surface-2);border-radius:14px;padding:12px 14px}
+.tile .l{font-size:12px;color:var(--muted)}
+.tile .v{font:400 26px/1.15 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.tile .v small{font:500 12px var(--sans);color:var(--muted);margin-left:3px;letter-spacing:0}
+.ov{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;align-items:start}
+.ov-side{display:grid;gap:14px;position:sticky;top:calc(var(--head-h) + 14px)}
+.dark{background:#17171a;color:#f1f0ed;border-color:#17171a}
+:root[data-theme="dark"] .dark{background:#232327;border-color:#2e2e33}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .dark{background:#232327;border-color:#2e2e33} }
+.dark .muted,.dark .gauge .grade{color:#97958f}
+.health-score{display:flex;align-items:flex-end;gap:12px;margin:4px 0 2px}
+.health-score .score{font:300 76px/.9 var(--display);letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.health-score .of{color:#97958f;font-size:13px;line-height:1.35;padding-bottom:6px}
+.dark .segs i{background:#2f2f34}
+.dark .segs i.on{background:#f1f0ed}
+.dark .segs.ok i.on{background:#4cc38a} .dark .segs.warn i.on{background:#f0a24a} .dark .segs.err i.on{background:#ff6a5f}
+.pen{display:grid;gap:10px;margin-top:20px;padding-top:18px;border-top:1px solid #2f2f34}
+.pen .row{font-size:13px;flex-wrap:nowrap}
+.pen .bar{background:#2f2f34;margin-top:6px}
+.pen .bar>span{background:#f1f0ed}
+.hot-card{background:var(--accent);color:#fff;border-color:var(--accent);position:relative;overflow:hidden}
+.hot-card:after{content:"";position:absolute;right:-70px;bottom:-90px;width:230px;height:230px;border-radius:50%;border:1px solid rgba(255,255,255,.28);box-shadow:0 0 0 34px rgba(255,255,255,.07),0 0 0 70px rgba(255,255,255,.05)}
+.hot-card>*{position:relative;z-index:1}
+.hot-card .muted{color:rgba(255,255,255,.8)}
+.hot-card .kpi .value{color:#fff}
+.hot-card .btn{background:#fff;color:#17171a;border-color:#fff}
+.hot-card .btn.primary{background:#17171a;color:#fff;border-color:#17171a}
+.hot-card .badge{background:rgba(255,255,255,.18);color:#fff;border-color:transparent}
+
+/* ---- ancienne jauge (gardée pour compatibilité) ---- */
 .health{display:flex;gap:24px;align-items:center}
 .gauge{position:relative;width:150px;height:150px;flex-shrink:0}
 .gauge .center{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
-.gauge .score{font-size:34px;font-weight:800;letter-spacing:-.03em;line-height:1}
-.gauge .grade{font-size:13px;color:var(--muted);font-weight:600}
-.hero{max-width:760px;margin:60px auto;text-align:center}
-.hero h1{font-size:34px}
-.hero .card{text-align:left;margin-top:28px}
-.drop{border:2px dashed var(--border);border-radius:var(--radius);padding:28px;text-align:center;background:var(--surface-2)}
-.input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
-.input:focus{outline:2px solid var(--primary-2);border-color:var(--primary)}
-.recent{list-style:none;padding:0;margin:8px 0 0}
-.recent li{padding:9px 12px;border-radius:10px;cursor:pointer;display:flex;gap:10px;align-items:center;font-size:13px}
+.gauge .score{font:400 34px/1 var(--display);letter-spacing:-.03em}
+.gauge .grade{font-size:13px;color:var(--muted);font-weight:500}
+
+/* ---- accueil ---- */
+.hero{max-width:760px;margin:60px auto}
+.home{max-width:1400px;margin:0 auto;padding:30px 28px 72px}
+.home-hero{max-width:820px;margin:18px 0 30px}
+.home-hero h1{font-size:56px;font-weight:400;line-height:1.04;letter-spacing:-.045em;margin-bottom:16px}
+.home-hero h1 .second{display:block;color:var(--soft);font-weight:400}
+.home-hero .sub{font-size:15.5px;max-width:640px}
+.home-grid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}
+.drop{border:1.5px dashed var(--border);border-radius:var(--radius-sm);padding:30px 24px;text-align:center;background:var(--surface-2)}
+.drop .t{font:500 20px/1.2 var(--display);letter-spacing:-.02em;margin-bottom:6px}
+.input{width:100%;padding:10px 16px;border:1px solid var(--border);border-radius:999px;background:var(--surface);transition:border-color .15s,box-shadow .15s}
+.input:focus{outline:none;border-color:var(--text);box-shadow:0 0 0 3px var(--primary-2)}
+select.input{width:auto;padding-right:34px;appearance:none;-webkit-appearance:none;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238a8882' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 13px center}
+.recent{list-style:none;padding:0;margin:6px -8px 0}
+.recent li{padding:10px 10px;border-radius:14px;cursor:pointer;display:flex;gap:12px;align-items:center;font-size:13px;transition:background .15s}
 .recent li:hover{background:var(--surface-2)}
+.recent b{font-weight:600}
+.steps{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.step .num{font:300 34px/1 var(--display);letter-spacing:-.04em;color:var(--accent);margin-bottom:14px;font-variant-numeric:tabular-nums}
+.step b{font:600 15px/1.3 var(--display)}
+.step p,.fmt p{margin:6px 0 0;font-size:13px}
+.formats{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}.fmt .chips{margin-top:12px}
+.file-ico{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font:700 10px/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;flex-shrink:0;background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.file-ico svg{width:18px;height:18px}
+.file-ico.pbip{background:var(--ink);color:var(--ink-text);border-color:var(--ink)}
+.file-ico.pbix{background:var(--accent);color:#fff;border-color:var(--accent)}
+.file-ico.pbit{background:var(--accent-2);color:var(--accent-ink);border-color:transparent}
+.file-ico.vpax{background:var(--surface-3);color:var(--text)}
+.section-h{display:flex;align-items:baseline;gap:12px;margin:40px 0 14px}
+.section-h h2{font:500 22px/1.2 var(--display);letter-spacing:-.025em;margin:0}
+
+/* ---- barres d'outils, tableaux ---- */
 .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
-.seg{display:inline-flex;background:var(--surface-2);padding:3px;border-radius:10px}
-.seg button{border:0;background:none;padding:6px 12px;border-radius:8px;cursor:pointer;font-weight:600;color:var(--muted)}
-.seg button.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
-select.input{width:auto}
+.seg{display:inline-flex;background:var(--surface);padding:4px;border-radius:999px;border:1px solid var(--border)}
+.seg button{border:0;background:none;padding:6px 14px;border-radius:999px;cursor:pointer;font-weight:500;color:var(--muted);transition:background .15s,color .15s}
+.seg button:hover{color:var(--text)}
+.seg button.on{background:var(--ink);color:var(--ink-text)}
 table{width:100%;border-collapse:collapse}
-th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);position:sticky;top:57px;background:var(--surface)}
-td{padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+th{font-size:12px;font-weight:500;color:var(--muted);text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);position:sticky;top:var(--head-h);background:var(--surface);z-index:1}
+td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
 tr.click{cursor:pointer} tr.click:hover td{background:var(--surface-2)}
-.tbl{padding:0;overflow:hidden}
+.tbl{padding:0;overflow:clip}
 .name{font-weight:600}
 .muted{color:var(--muted)}
 .mono{font-family:var(--mono);font-size:12.5px}
-.drawer-bg{position:fixed;inset:0;background:rgba(10,12,20,.35);z-index:40;display:none}
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--surface);z-index:41;transform:translateX(100%);transition:transform .2s;overflow:auto;padding:24px;border-left:1px solid var(--border)}
+.link{color:var(--accent-ink);cursor:pointer;font-weight:600;text-decoration:none;background-image:linear-gradient(currentColor,currentColor);background-size:0 1px;background-repeat:no-repeat;background-position:0 100%;transition:background-size .2s}
+.link:hover{background-size:100% 1px}
+
+/* ---- tiroir, code ---- */
+.drawer-bg{position:fixed;inset:0;background:rgba(14,14,16,.28);backdrop-filter:blur(2px);z-index:40;display:none}
+.drawer{position:fixed;top:10px;right:10px;bottom:10px;width:min(580px,calc(100% - 20px));background:var(--surface);z-index:41;transform:translateX(calc(100% + 20px));transition:transform .25s cubic-bezier(.2,.8,.2,1);overflow:auto;padding:24px 26px;border-radius:24px;box-shadow:var(--shadow-pop)}
 .drawer.open{transform:none} .drawer-bg.open{display:block}
-pre.code{background:var(--surface-2);padding:12px;border-radius:10px;overflow:auto;font-family:var(--mono);font-size:12.5px;white-space:pre-wrap;margin:0}
+.drawer h1{font-size:26px}
+.drawer h2{margin-top:6px}
+pre.code{background:var(--surface-2);border:1px solid var(--line);padding:14px 16px;border-radius:14px;overflow:auto;font-family:var(--mono);font-size:12.5px;line-height:1.6;white-space:pre-wrap;margin:0}
 .chain{list-style:none;padding:0;margin:0}
-.chain li{position:relative;padding:6px 0 6px 22px}
-.chain li:before{content:"";position:absolute;left:6px;top:0;bottom:0;border-left:2px solid var(--primary-2)}
-.chain li:after{content:"";position:absolute;left:2px;top:13px;width:10px;height:10px;border-radius:50%;background:var(--primary)}
-.link{color:var(--primary);cursor:pointer;font-weight:600}
-.link:hover{text-decoration:underline}
-.finding{display:flex;gap:14px;padding:14px 16px;border-bottom:1px solid var(--border)}
+.chain li{position:relative;padding:7px 0 7px 24px}
+.chain li:before{content:"";position:absolute;left:5px;top:0;bottom:0;border-left:1.5px dashed var(--border)}
+.chain li:after{content:"";position:absolute;left:1px;top:14px;width:10px;height:10px;border-radius:50%;background:var(--surface);border:2px solid var(--accent)}
+
+/* ---- constats ---- */
+.finding{display:flex;gap:14px;padding:16px 22px;border-bottom:1px solid var(--line)}
 .finding:last-child{border-bottom:0}
-.ficon{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;flex-shrink:0;font-weight:800}
-.ficon.error{background:var(--err-bg);color:var(--err)} .ficon.warning{background:var(--warn-bg);color:var(--warn)} .ficon.info{background:var(--info-bg);color:var(--info)}
-.group{margin-bottom:14px}
-.group-h{display:flex;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;user-select:none}
-.group-h .t{font-weight:700}
-.items{border-top:1px solid var(--border);max-height:320px;overflow:auto}
-.item{display:flex;gap:10px;align-items:center;padding:8px 16px 8px 42px;font-size:13px}
+.ficon{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex-shrink:0}
+.ficon svg{width:16px;height:16px}
+.ficon.error{background:var(--err-bg);color:var(--err)} .ficon.warning{background:var(--accent-2);color:var(--accent-ink)} .ficon.info{background:var(--surface-2);color:var(--muted)}
+.finding b{font-weight:600}
+.card-h{display:flex;align-items:center;gap:10px;padding:18px 22px 4px}
+.card-h h2{margin:0}
+
+/* ---- optimisation ---- */
+.group{margin-bottom:12px}
+.group-h{display:flex;align-items:center;gap:12px;padding:14px 20px;cursor:pointer;user-select:none}
+.group-h .t{font-weight:600}
+.items{border-top:1px solid var(--line);max-height:340px;overflow:auto}
+.item{display:flex;gap:12px;align-items:center;padding:9px 20px 9px 48px;font-size:13px;transition:background .12s}
 .item:hover{background:var(--surface-2)}
-input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:pointer}
-.compare{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;text-align:center}
-.compare .big{font-size:30px;font-weight:800}
-.arrow{font-size:22px;color:var(--muted)}
-.banner{padding:12px 16px;border-radius:12px;font-weight:600;display:flex;gap:10px;align-items:flex-start}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--ink);cursor:pointer}
+.compare{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;text-align:center;background:var(--surface-2);border-radius:14px;padding:10px 6px;margin-top:6px}
+.compare .big{font:400 28px/1.1 var(--display);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.arrow{font-size:18px;color:var(--soft)}
+.banner{padding:12px 16px;border-radius:14px;font-weight:500;display:flex;gap:10px;align-items:flex-start;line-height:1.45}
+.banner>svg.i{margin-top:2px}
 .banner.ok{background:var(--ok-bg);color:var(--ok)} .banner.err{background:var(--err-bg);color:var(--err)}
 .banner.warn{background:var(--warn-bg);color:var(--warn)} .banner.info{background:var(--info-bg);color:var(--info)}
-.modal-bg{position:fixed;inset:0;background:rgba(10,12,20,.45);z-index:60;display:grid;place-items:center;padding:16px}
-.modal{max-width:520px;width:100%}
-.loading{position:fixed;inset:0;background:rgba(10,12,20,.25);z-index:80;display:grid;place-items:center}
-.spinner{width:44px;height:44px;border-radius:50%;border:4px solid var(--primary-2);border-top-color:var(--primary);animation:spin .8s linear infinite}
+details>summary{list-style:none} details>summary::-webkit-details-marker{display:none}
+details>summary:before{content:"";display:inline-block;width:7px;height:7px;border-right:1.7px solid currentColor;border-bottom:1.7px solid currentColor;transform:rotate(-45deg);margin:0 10px 2px 2px;transition:transform .15s}
+details[open]>summary:before{transform:rotate(45deg)}
+
+/* ---- calques ---- */
+.modal-bg{position:fixed;inset:0;background:rgba(14,14,16,.4);backdrop-filter:blur(3px);z-index:60;display:grid;place-items:center;padding:16px}
+.modal{max-width:540px;width:100%;box-shadow:var(--shadow-pop);padding:26px 28px;border-radius:24px}
+.modal h2{font:500 22px/1.2 var(--display);letter-spacing:-.02em}
+.loading{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(4px);z-index:80;display:grid;place-items:center}
+.loading-box{background:var(--surface);padding:22px 28px;border-radius:20px;box-shadow:var(--shadow-pop);display:flex;align-items:center;gap:14px;font-weight:500;max-width:min(460px,90vw)}
+.spinner{width:28px;height:28px;border-radius:50%;border:3px solid var(--surface-3);border-top-color:var(--accent);animation:spin .8s linear infinite;flex-shrink:0}
 @keyframes spin{to{transform:rotate(360deg)}}
-.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--err);color:#fff;padding:12px 18px;border-radius:12px;z-index:90;box-shadow:var(--shadow);max-width:90vw}
-.vis{display:flex;flex-direction:column;gap:8px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--err);color:#fff;padding:12px 20px;border-radius:999px;z-index:90;box-shadow:var(--shadow-pop);max-width:90vw;font-weight:500;animation:rise .25s ease-out}
+@keyframes rise{from{opacity:0;transform:translate(-50%,8px)}}
+.vis{display:flex;flex-direction:column;gap:10px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.empty{padding:40px;text-align:center;color:var(--muted)}
-.home{max-width:1080px;margin:0 auto;padding:36px 24px 60px}
-.home-hero{text-align:center;max-width:720px;margin:0 auto 26px}.home-hero h1{font-size:32px}
-.home-grid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}
-.steps{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
-.step .num{width:28px;height:28px;border-radius:50%;background:var(--primary-2);color:var(--primary);display:grid;place-items:center;font-weight:800;margin-bottom:8px}
-.step p,.fmt p{margin:6px 0 0;font-size:13px}
-.formats{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}.fmt .chips{margin-top:10px}
-.file-ico{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-size:10.5px;font-weight:800;text-transform:uppercase;flex-shrink:0;background:var(--surface-2);color:var(--muted)}
-.file-ico.pbip{background:var(--primary-2);color:var(--primary)}.file-ico.pbix{background:var(--warn-bg);color:var(--warn)}
-.file-ico.pbit{background:var(--info-bg);color:var(--info)}.file-ico.vpax{background:var(--ok-bg);color:var(--ok)}
+.empty{padding:44px;text-align:center;color:var(--muted)}
 .ellipsis{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.menu{position:relative}.menu-list{display:none;position:absolute;right:0;top:calc(100% + 6px);background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:6px;min-width:270px;z-index:30}
+.menu{position:relative}.menu-list{display:none;position:absolute;right:0;top:calc(100% + 8px);background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-pop);padding:6px;min-width:290px;z-index:30}
 .menu.open .menu-list{display:block}
-.menu-list button{display:flex;flex-direction:column;align-items:flex-start;width:100%;border:0;background:none;padding:9px 12px;border-radius:8px;cursor:pointer;text-align:left}
+.menu-list button{display:flex;flex-direction:column;align-items:flex-start;width:100%;border:0;background:none;padding:10px 14px;border-radius:12px;cursor:pointer;text-align:left}
 .menu-list button:hover{background:var(--surface-2)}.menu-list span{font-size:12px;color:var(--muted)}
-.mb{margin-bottom:16px}
-@media (max-width:860px){.home-grid{grid-template-columns:1fr}.home{padding:20px 16px}.nav{display:none}main{padding:16px}.health{flex-direction:column;align-items:flex-start}}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation-duration:.01ms!important}}
+@media (max-width:1100px){.ov{grid-template-columns:1fr}.ov-side{position:static}}
+@media (max-width:860px){.home-grid{grid-template-columns:1fr}.home{padding:20px 16px}main{padding:14px 16px 60px}.topbar-row{padding:12px 16px}.navwrap{padding:0 16px 10px}
+  .path{display:none}.health{flex-direction:column;align-items:flex-start}.home-hero h1{font-size:38px}h1.display{font-size:32px}.btn .lbl{display:none}}
 </style>
 </head>
 <body>
@@ -154,6 +299,37 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--primary);cursor:p
 <div id="overlay"></div>
 <script>
 "use strict";
+
+/* ---------------- icônes (traits, 24x24) ---------------- */
+const ICONS = {
+  mark:'<path d="M4 6h16"/><path d="M4 12h11"/><path d="M4 18h6"/><circle cx="18.5" cy="17.5" r="2.5"/>',
+  file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  folder:'<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"/>',
+  refresh:'<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/>',
+  download:'<path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/>',
+  moon:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  arrow:'<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
+  chev:'<path d="m6 9 6 6 6-6"/>',
+  eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  check:'<path d="m5 12.5 4.5 4.5L19 7"/>',
+  x:'<path d="M6 6l12 12M18 6 6 18"/>',
+  alert:'<path d="M10.3 4.2 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4"/><path d="M12 17h.01"/>',
+  bang:'<path d="M12 5v9"/><path d="M12 19h.01"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>',
+  undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  db:'<ellipse cx="12" cy="5.5" rx="8" ry="2.5"/><path d="M4 5.5v13c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-13"/><path d="M4 12c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5"/>',
+  trim:'<path d="M4 6h16"/><path d="M4 12h10"/><path d="M4 18h5"/>',
+  table:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 10h18M9.5 10v10"/>',
+  measure:'<path d="M18 5H6l6 7-6 7h12"/>',
+  column:'<rect x="8" y="3" width="8" height="18" rx="2"/><path d="M8 9h8M8 15h8"/>',
+  hierarchy:'<circle cx="12" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M12 7v5M6 17v-5h12v5"/>',
+  relationship:'<circle cx="6" cy="12" r="3"/><circle cx="18" cy="12" r="3"/><path d="M9 12h6"/>',
+  expression:'<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>',
+  function:'<path d="M15 4h-1.5A3.5 3.5 0 0 0 10 7.5V20M6.5 11H14"/>',
+};
+function ic(n, cls){ return `<svg class="i${cls?" "+cls:""}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]||""}</svg>`; }
+function segs(ratio, n, cls){ const on=Math.round(Math.max(0,Math.min(1,ratio))*n); return `<div class="segs ${cls||""}">${Array.from({length:n},(_,i)=>`<i class="${i<on?"on":""}"></i>`).join("")}</div>`; }
 const RULES = {
   BROKEN_REFERENCE:"Référence cassée", UNRESOLVED_DAX_REFERENCE:"Référence DAX non résolue",
   UNUSED_TABLE:"Table inutilisée", UNUSED_COLUMN:"Colonne inutilisée", UNUSED_MEASURE:"Mesure inutilisée",
@@ -184,7 +360,7 @@ async function api(route, body){
   if(!r.ok || j.error) throw new Error(j.error || r.statusText);
   return j;
 }
-function loading(on, text){ $("#overlay").innerHTML = on ? `<div class="loading"><div style="text-align:center"><div class="spinner" style="margin:auto"></div><div style="margin-top:12px;font-weight:600;color:#fff;text-shadow:0 1px 3px #0008">${esc(text||"")}</div></div></div>` : ""; }
+function loading(on, text){ $("#overlay").innerHTML = on ? `<div class="loading"><div class="loading-box"><div class="spinner"></div><div>${esc(text||"Un instant…")}</div></div></div>` : ""; }
 function toast(msg){ const d=document.createElement("div"); d.className="toast"; d.textContent=msg; document.body.appendChild(d); setTimeout(()=>d.remove(),6000); }
 
 /* ---------------- theme ---------------- */
@@ -339,34 +515,33 @@ function renderInner(){
   const unused = KIND_ORDER.reduce((a,k)=>a+(o[k]?.unused||0),0);
   const errs = d.summary.findings.error;
   const nav = [
-    ["overview","◎","Vue d'ensemble",""],
-    ["objects","▤","Objets",fmt(d.objects.length)],
-    ["findings","⚑","Constats",fmt(d.findings.length)],
-    ["visuals","▦","Visuels",fmt(d.visuals.length)],
-    ["optimize","✦","Optimisation",unused?fmt(unused):""],
-    ["data","⛁","Données",d.data?.has_data&&d.data?.size?fmtSize(d.data.size):""],
-    ["folders","📁","Dossiers de mesures",""],
-    ["backups","⟲","Sauvegardes",d.backups.length?fmt(d.backups.length):""],
+    ["overview","Vue d'ensemble",""],
+    ["objects","Objets",fmt(d.objects.length)],
+    ["findings","Constats",fmt(d.findings.length),errs?"err":""],
+    ["visuals","Visuels",fmt(d.visuals.length)],
+    ["optimize","Optimisation",unused?fmt(unused):""],
+    ["data","Données",d.data?.has_data&&d.data?.size?fmtSize(d.data.size):""],
+    ["folders","Dossiers de mesures",""],
+    ["backups","Sauvegardes",d.backups.length?fmt(d.backups.length):""],
   ];
-  app.innerHTML = topbar() + `<div class="layout"><nav class="nav">${nav.map(([v,i,l,c])=>
-    `<button class="${S.view===v?"active":""}" onclick="go('${v}')"><span>${i}</span>${l}${c?`<span class="count">${c}</span>`:""}</button>`).join("")}
-    ${errs?`<div class="banner err" style="margin-top:16px;font-size:13px">⚠ ${errs} erreur(s) dans le rapport</div>`:""}
-    </nav><main>${({overview,objects:objectsView,findings:findingsView,visuals:visualsView,optimize,data:dataView,folders:foldersView,backups:backupsView})[S.view]?.() || ""}</main></div>
+  const navHtml = `<nav class="navbar" aria-label="Sections">${nav.map(([v,l,c,cc])=>
+    `<button class="${S.view===v?"active":""}" onclick="go('${v}')" ${S.view===v?'aria-current="page"':""} ${cc==="err"?`title="${errs} erreur(s) dans le rapport"`:""}>${l}${c?`<span class="count ${cc||""}">${c}</span>`:""}</button>`).join("")}</nav>`;
+  app.innerHTML = topbar(navHtml) + `<main>${({overview,objects:objectsView,findings:findingsView,visuals:visualsView,optimize,data:dataView,folders:foldersView,backups:backupsView})[S.view]?.() || ""}</main>
     <div class="drawer-bg" id="dbg" onclick="closeDrawer()"></div><aside class="drawer" id="drawer"></aside>`;
   bindAfterRender();
 }
-function topbar(){
-  return `<header class="topbar">
-    <div class="logo" onclick="goHome()"><div class="logo-mark">✦</div>pbicleaner <span class="badge" title="Version de pbicleaner" style="margin-left:6px;font-weight:500">v${APP_VERSION}</span></div>
-    <div class="path" title="${esc(S.data?.path||"")}">${S.data?esc(S.data.path):"Audit et optimisation de projets Power BI, en local"}</div>
-    ${S.data?`<button class="btn" onclick="analyze(S.data.path, reportsOf())">↻ Réanalyser</button>
-      <div class="menu"><button class="btn" onclick="this.parentNode.classList.toggle('open')">⤓ Exporter ▾</button><div class="menu-list" onclick="this.parentNode.classList.remove('open')">
+function topbar(navHtml){
+  return `<header class="topbar"><div class="topbar-row">
+    <div class="logo" onclick="goHome()" title="Accueil"><div class="logo-mark">${ic("mark")}</div>pbicleaner<span class="ver" title="Version de pbicleaner">v${APP_VERSION}</span></div>
+    <div class="path" title="${esc(S.data?.path||"")}"><span class="${S.data?"":"plain"}">${S.data?esc(S.data.path):"Audit et optimisation de modèles Power BI, sur ton poste"}</span></div>
+    ${S.data?`<button class="btn" onclick="analyze(S.data.path, reportsOf())" title="Relancer l'analyse">${ic("refresh")}<span class="lbl">Réanalyser</span></button>
+      <div class="menu"><button class="btn" onclick="this.parentNode.classList.toggle('open')">${ic("download")}<span class="lbl">Exporter</span>${ic("chev")}</button><div class="menu-list" onclick="this.parentNode.classList.remove('open')">
         <button onclick="exportFile('html')"><b>Rapport HTML interactif</b><span>à partager, s'ouvre dans un navigateur</span></button>
         <button onclick="exportFile('xlsx')"><b>Classeur Excel</b><span>7 onglets : synthèse, inutilisés, objets…</span></button>
         <button onclick="exportJson()"><b>JSON</b><span>données brutes complètes</span></button></div></div>
-      <button class="btn primary" onclick="goHome()">Ouvrir…</button>`:""}
-    <button class="btn ghost" title="Thème clair / sombre" onclick="toggleTheme()">☾</button>
-  </header>`;
+      <button class="btn primary" onclick="goHome()">Ouvrir un fichier</button>`:""}
+    <button class="btn icon" title="Thème clair / sombre" aria-label="Thème clair / sombre" onclick="toggleTheme()">${ic("moon")}</button>
+  </div>${navHtml?`<div class="navwrap">${navHtml}</div>`:""}</header>`;
 }
 function scoreBadge(r){
   if(r.score==null) return "";
@@ -379,13 +554,13 @@ function desktopCard(){
   const d=S.desktop;
   let body;
   if(d===null) body=`<div class="row muted" style="padding:6px 0"><div class="spinner" style="width:18px;height:18px;border-width:3px"></div> Recherche des fichiers ouverts…</div>`;
-  else if(!d.instances.length) body=`<div class="muted" style="font-size:13px">Aucun fichier ouvert dans Power BI Desktop. Ouvre ton .pbix dans Power BI Desktop puis clique ↻.</div>`;
+  else if(!d.instances.length) body=`<div class="muted" style="font-size:13px">Aucun fichier ouvert dans Power BI Desktop. Ouvre ton .pbix dans Power BI Desktop puis actualise.</div>`;
   else body=`<ul class="recent">${d.instances.map((x,i)=>`<li onclick="openDesktop(${i})"><span class="file-ico pbix">pbix</span>
       <span style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="mono muted ellipsis" style="font-size:11.5px">${esc(x.pbix||"fichier non identifié · port "+x.port)}</div></span>
-      <span class="btn" style="padding:5px 10px">Analyser</span></li>`).join("")}</ul>`;
-  const warn = d?.restricted ? `<div class="banner warn" style="font-size:12.5px;margin-top:10px;font-weight:500">⚠ PowerShell est en mode restreint sur ce PC (Device Guard) : la lecture directe risque d'être refusée. Solution sûre : dans Power BI Desktop, Fichier › Enregistrer sous › Projet Power BI (.pbip).</div>` : "";
+      <span class="btn" style="padding:6px 12px">Analyser</span></li>`).join("")}</ul>`;
+  const warn = d?.restricted ? `<div class="banner warn" style="font-size:12.5px;margin-top:10px">${ic("alert")}<div>PowerShell est en mode restreint sur ce PC (Device Guard) : la lecture directe risque d'être refusée. Solution sûre : dans Power BI Desktop, Fichier › Enregistrer sous › Projet Power BI (.pbip).</div></div>` : "";
   return `<div class="card"><div class="row" style="margin-bottom:6px"><h2 style="margin:0">Ouverts dans Power BI Desktop</h2><span class="spacer"></span>
-    <button class="btn ghost" title="Actualiser" onclick="loadDesktop()">↻</button></div>
+    <button class="btn icon ghost" title="Actualiser" aria-label="Actualiser" onclick="loadDesktop()">${ic("refresh")}</button></div>
     <div class="muted" style="font-size:12.5px;margin-bottom:8px">Comme Measure Killer : le modèle complet est lu directement dans Power BI Desktop.</div>${body}${warn}</div>`;
 }
 function home(){
@@ -398,22 +573,20 @@ function home(){
     ["vpax","Export .vpax","Fichier de DAX Studio ou Bravo : modèle et tailles mémoire.",["Analyse","Tailles"]],
   ];
   return `<div class="home">
-    ${st.version && st.version!==APP_VERSION?`<div class="banner warn mb">⚠ Une ancienne version de pbicleaner (${esc(st.version)}) tourne encore en arrière-plan. Ferme toutes les fenêtres noires de pbicleaner, relance « Lancer pbicleaner.bat », puis recharge la page (Ctrl+F5).</div>`:""}
+    ${st.version && st.version!==APP_VERSION?`<div class="banner warn mb">${ic("alert")}<div>Une ancienne version de pbicleaner (${esc(st.version)}) tourne encore en arrière-plan. Ferme toutes les fenêtres noires de pbicleaner, relance « Lancer pbicleaner.bat », puis recharge la page (Ctrl+F5).</div></div>`:""}
     <div class="home-hero">
-      <div class="logo-mark" style="width:56px;height:56px;border-radius:16px;font-size:26px;margin:0 auto 16px">✦</div>
-      <h1>Analyse et optimise tes rapports Power BI</h1>
+      <h1>Ce qui sert, ce qui traîne.<span class="second">Ton modèle Power BI, au propre.</span></h1>
       <p class="sub">Mesures, colonnes et tables inutilisées, visuels cassés, dépendances, tailles mémoire, puis nettoyage sécurisé. Tout reste sur ton ordinateur.</p>
     </div>
     <div class="grid home-grid">
       <div class="grid" style="gap:16px;align-content:start">
         <div class="card">
           <div class="drop">
-            <div style="font-size:15px;font-weight:700;margin-bottom:12px">Ouvre un rapport Power BI</div>
+            <div class="t">Ouvre un rapport Power BI</div><div class="muted" style="font-size:13px;margin-bottom:18px">.pbip · .pbix · .pbit · .vpax · dossier de projet</div>
             <div class="row" style="justify-content:center">
-              <button class="btn primary lg" onclick="pick('file')" ${st.dialogs?"":"disabled"}>📄 Choisir un fichier</button>
-              <button class="btn lg" onclick="pick('folder')" ${st.dialogs?"":"disabled"}>📁 Choisir un dossier</button>
+              <button class="btn accent lg" onclick="pick('file')" ${st.dialogs?"":"disabled"}>Choisir un fichier<span class="go">${ic("arrow")}</span></button>
+              <button class="btn lg" onclick="pick('folder')" ${st.dialogs?"":"disabled"}>${ic("folder")}Choisir un dossier</button>
             </div>
-            <div class="muted" style="margin-top:10px;font-size:12.5px">.pbip · .pbix · .pbit · .vpax · dossier de projet</div>
           </div>
           <div style="margin-top:14px" class="row">
             <input id="path-input" class="input" style="flex:1" placeholder="…ou colle un chemin, ex. C:\\BI\\Ventes\\Ventes.pbip" onkeydown="if(event.key==='Enter')analyze(this.value)">
@@ -425,7 +598,7 @@ function home(){
       <div class="card" style="align-self:start">
         <h2>Analyses récentes</h2>
         ${recents.length?`<ul class="recent">${recents.map(r=>{const ext=(r.path.match(/\.(pbip|pbix|pbit|vpax|bim)$/i)||[,"dir"])[1].toLowerCase();
-          return `<li onclick='analyze(${JSON.stringify(r.path)})'><span class="file-ico ${ext}">${ext==="dir"?"📁":ext}</span>
+          return `<li onclick='analyze(${JSON.stringify(r.path)})'><span class="file-ico ${ext}">${ext==="dir"?ic("folder"):ext}</span>
           <span style="flex:1;min-width:0"><b>${esc(r.name||r.path.split(/[\\/]/).pop())}</b>
           <div class="mono muted ellipsis" style="font-size:11.5px">${esc(r.path)}</div>
           ${r.date?`<div class="muted" style="font-size:11.5px">${esc(r.date)} · ${r.unused??0} inutilisé(s)${r.errors?` · <span style="color:var(--err)">${r.errors} erreur(s)</span>`:""}</div>`:""}</span>
@@ -433,17 +606,17 @@ function home(){
           :`<div class="empty" style="padding:24px 10px">Tes analyses apparaîtront ici, avec leur score de santé.</div>`}
       </div>
     </div>
-    <h2 style="margin:30px 0 12px">Comment ça marche</h2>
+    <div class="section-h"><h2>Comment ça marche</h2></div>
     <div class="grid steps">
-      <div class="card step"><div class="num">1</div><b>Ouvrir</b><p class="muted">Choisis un .pbip, un .pbix ouvert dans Power BI Desktop, un .pbit ou un .vpax.</p></div>
-      <div class="card step"><div class="num">2</div><b>Comprendre</b><p class="muted">Score de santé, objets inutilisés, visuels cassés, et pour chaque objet <i>pourquoi</i> il est conservé.</p></div>
-      <div class="card step"><div class="num">3</div><b>Optimiser</b><p class="muted">Coche, prévisualise sans rien modifier, puis applique. Sauvegarde et vérification automatiques.</p></div>
-      <div class="card step"><div class="num">4</div><b>Partager</b><p class="muted">Exporte un rapport HTML interactif ou un classeur Excel pour ton équipe.</p></div>
+      <div class="card step"><div class="num">01</div><b>Ouvrir</b><p class="muted">Choisis un .pbip, un .pbix ouvert dans Power BI Desktop, un .pbit ou un .vpax.</p></div>
+      <div class="card step"><div class="num">02</div><b>Comprendre</b><p class="muted">Score de santé, objets inutilisés, visuels cassés, et pour chaque objet <i>pourquoi</i> il est conservé.</p></div>
+      <div class="card step"><div class="num">03</div><b>Optimiser</b><p class="muted">Coche, prévisualise sans rien modifier, puis applique. Sauvegarde et vérification automatiques.</p></div>
+      <div class="card step"><div class="num">04</div><b>Partager</b><p class="muted">Exporte un rapport HTML interactif ou un classeur Excel pour ton équipe.</p></div>
     </div>
-    <h2 style="margin:30px 0 12px">Formats pris en charge</h2>
+    <div class="section-h"><h2>Formats pris en charge</h2></div>
     <div class="grid formats">${formats.map(([e,t,d,caps])=>`<div class="card fmt"><div class="row" style="gap:10px;flex-wrap:nowrap"><span class="file-ico ${e}">${e}</span><b>${t}</b></div>
-      <p class="muted">${d}</p><div class="chips">${caps.map(c=>`<span class="badge pri">${c}</span>`).join("")}</div></div>`).join("")}</div>
-    <p class="muted" style="margin-top:22px;font-size:12.5px;text-align:center">Astuce : pour tout optimiser (colonnes, tables, Power Query), enregistre ton rapport en .pbip : Fichier › Enregistrer sous › « Projet Power BI (*.pbip) ».</p>
+      <p class="muted">${d}</p><div class="chips">${caps.map(c=>`<span class="badge">${c}</span>`).join("")}</div></div>`).join("")}</div>
+    <p class="muted" style="margin-top:26px;font-size:12.5px">Astuce : pour tout optimiser (colonnes, tables, Power Query), enregistre ton rapport en .pbip : Fichier › Enregistrer sous › « Projet Power BI (*.pbip) ».</p>
   </div>`;
 }
 
@@ -456,34 +629,63 @@ function gauge(score, grade){
       stroke-dasharray="${c*pct} ${c}" transform="rotate(-90 75 75)"/></svg>
     <div class="center"><div><div class="score">${score}</div><div class="grade">Note ${grade}</div></div></div></div>`;
 }
+function kindCard(k, o){
+  const n=o[k].total, u=o[k].unused;
+  return `<div class="card kpi" style="cursor:pointer" onclick="S.f.kind='${k}';S.f.status='all';go('objects')">
+      <div class="top"><span class="ico">${ic(ICONS[k]?k:"table")}</span><span class="${u?"badge hot":"badge ok"}">${u?fmt(u)+" inutilisé"+(u>1?"s":""):"tous utilisés"}</span></div>
+      <div class="label">${KIND_PLURAL[k]}</div><div class="value">${fmt(n)}${u?`<small>dont ${fmt(u)} à revoir</small>`:""}</div>
+      ${segs(n?u/n:0, 20)}</div>`;
+}
+function flowCard(kinds,o,unusedTotal,s){
+  if(!kinds.length) return "";
+  const SHORT={expression:"Power Query",function:"Fonctions"};
+  const max=Math.max(1,...kinds.map(k=>o[k].unused)), topK=kinds.reduce((a,k)=>o[k].unused>o[a].unused?k:a,kinds[0]);
+  const sz=S.data.objects.reduce((a,x)=>a+(x.used?0:(x.size||0)),0);
+  return `<div class="card"><div class="row"><h2 style="margin:0">Objets à revoir par type</h2><span class="spacer"></span><span class="badge hot">${fmt(unusedTotal)} au total</span></div>
+    <div class="kpi" style="margin-top:12px"><div class="value">${fmt(unusedTotal)}<small>objets inutilisés sur ${fmt(kinds.reduce((a,k)=>a+o[k].total,0))}</small></div></div>
+    <div class="flow">${kinds.map(k=>{const u=o[k].unused, isTop=k===topK&&u>0;
+      return `<div class="col ${isTop?"top":""}" title="${KIND_PLURAL[k]} : ${u} inutilisé(s) sur ${o[k].total}"><div class="b ${isTop?"top":""}" style="height:${Math.max(8,u/max*100)}%">${isTop?`<span class="tip">${u}</span>`:`<span class="n">${u}</span>`}</div><div class="lab">${esc(SHORT[k]||KIND_PLURAL[k])}</div></div>`}).join("")}</div>
+    <div class="tiles">
+      <div class="tile"><div class="l">Erreurs</div><div class="v">${fmt(s.findings.error)}</div></div>
+      <div class="tile"><div class="l">Avertissements</div><div class="v">${fmt(s.findings.warning)}</div></div>
+      <div class="tile"><div class="l">Conseils</div><div class="v">${fmt(s.findings.info)}</div></div>
+      ${sz?`<div class="tile"><div class="l">Mémoire libérable</div><div class="v">${fmtSize(sz)}</div></div>`:`<div class="tile"><div class="l">Inutilisé</div><div class="v">${Math.round(s.health.unused_ratio*100)}<small>%</small></div></div>`}
+    </div></div>`;
+}
 function overview(){
   const d=S.data, s=d.summary, h=s.health, o=s.objects;
   const kinds = KIND_ORDER.filter(k=>o[k]?.total);
   const unusedTotal = kinds.reduce((a,k)=>a+o[k].unused,0);
   const top = d.findings.filter(f=>f.severity!=="info").slice(0,6);
-  return `<h1>${esc(s.model||"Projet")}</h1>
-  <p class="sub">${s.reports.map(r=>`${esc(r.name)} · ${r.pages} pages · ${r.visuals} visuels · ${r.bookmarks} signets${r.thin?" · connecté en direct":""}`).join("<br>")||"Aucun rapport chargé"}</p>
-  ${d.live?`<div class="banner info mb" style="font-weight:500">⚡ Modèle lu en direct dans Power BI Desktop${d.live.pbix?` : <span class="mono">${esc(d.live.pbix)}</span>`:` (port ${d.live.port})`}</div>`:""}
-  ${d.live&&!s.reports.length?`<div class="banner warn mb" style="align-items:center">⚠ Le fichier .pbix du rapport n'a pas été identifié : sans lui, les visuels ne sont pas pris en compte et tout paraît inutilisé.<span class="spacer"></span><button class="btn" onclick="pickReport()">Choisir le .pbix</button></div>`:""}
-  ${s.warnings.filter(w=>!(d.live&&/fichier .pbix du rapport inconnu/.test(w))).map(w=>`<div class="banner warn mb">⚠ ${esc(w)}</div>`).join("")}
-  <div class="grid g2 mb">
-    <div class="card"><h2>Santé du modèle</h2><div class="health">${gauge(h.score,h.grade)}
-      <div style="flex:1">
-        ${[["Objets inutilisés",h.penalties.unused,40],["Erreurs",h.penalties.errors,30],["Avertissements",h.penalties.warnings,20],["Conseils",h.penalties.infos,10]].map(([l,v,m])=>
-        `<div style="margin-bottom:10px"><div class="row" style="font-size:13px"><span>${l}</span><span class="spacer"></span><span class="muted">−${v} / ${m}</span></div><div class="bar"><span style="width:${v/m*100}%;background:${v?"var(--err)":"var(--ok)"}"></span></div></div>`).join("")}
-      </div></div></div>
-    <div class="card"><h2>Potentiel d'optimisation</h2>
-      <div class="kpi"><div class="value">${fmt(unusedTotal)} <small>objets inutilisés</small></div></div>
-      <p class="muted">${Math.round(h.unused_ratio*100)} % des mesures et colonnes ne servent à rien. Les supprimer allège le modèle, accélère l'actualisation et clarifie le rapport.</p>
-      <div class="row"><span class="badge err">${s.findings.error} erreurs</span><span class="badge warn">${s.findings.warning} avertissements</span><span class="badge info">${s.findings.info} conseils</span></div>
-      <div style="margin-top:16px" class="row"><button class="btn primary" onclick="go('optimize')">✦ Préparer l'optimisation</button><button class="btn" onclick="S.f.status='unused';go('objects')">Voir les inutilisés</button></div>
+  const sc = Math.round(h.score*10)/10, tone = h.score>=75?"ok":h.score>=50?"warn":"err";
+  const meta = s.reports.map(r=>`${r.pages} page${r.pages>1?"s":""} · ${r.visuals} visuel${r.visuals>1?"s":""} · ${r.bookmarks} signet${r.bookmarks>1?"s":""}${r.thin?" · connecté en direct":""}`).join(" — ") || "Aucun rapport chargé";
+  return `<h1 class="display">${esc(s.model||"Projet")}<span class="second">${esc(meta)}</span></h1>
+  ${d.live?`<div class="banner info mb">${ic("bolt")}<div>Modèle lu en direct dans Power BI Desktop${d.live.pbix?` : <span class="mono">${esc(d.live.pbix)}</span>`:` (port ${d.live.port})`}</div></div>`:""}
+  ${d.live&&!s.reports.length?`<div class="banner warn mb" style="align-items:center">${ic("alert")}<div>Le fichier .pbix du rapport n'a pas été identifié : sans lui, les visuels ne sont pas pris en compte et tout paraît inutilisé.</div><span class="spacer"></span><button class="btn" onclick="pickReport()">Choisir le .pbix</button></div>`:""}
+  ${s.warnings.filter(w=>!(d.live&&/fichier .pbix du rapport inconnu/.test(w))).map(w=>`<div class="banner warn mb">${ic("alert")}<div>${esc(w)}</div></div>`).join("")}
+  <div class="ov">
+   <div class="grid" style="align-content:start">
+    <div class="grid g4" style="grid-template-columns:repeat(auto-fill,minmax(230px,1fr))">${kinds.map(k=>kindCard(k,o)).join("")}</div>
+    ${flowCard(kinds,o,unusedTotal,s)}
+    ${top.length?`<div class="card tbl"><div class="card-h"><h2>Points principaux</h2><span class="spacer"></span><span class="link" onclick="go('findings')">Tout voir (${fmt(d.findings.length)})</span></div>${top.map(findingRow).join("")}</div>`:""}
+   </div>
+   <div class="ov-side">
+    <div class="card dark">
+      <div class="row"><h2 style="margin:0">Santé du modèle</h2><span class="spacer"></span><span class="badge ${tone}" style="background:rgba(255,255,255,.08)">Note ${esc(h.grade)}</span></div>
+      <div class="health-score"><div class="score">${sc}</div><div class="of">sur 100</div></div>
+      ${segs(h.score/100, 30, tone)}
+      <div class="pen">${[["Objets inutilisés",h.penalties.unused,40],["Erreurs",h.penalties.errors,30],["Avertissements",h.penalties.warnings,20],["Conseils",h.penalties.infos,10]].map(([l,v,m])=>
+        `<div><div class="row"><span>${l}</span><span class="spacer"></span><span class="muted">−${Math.round(v*10)/10} / ${m}</span></div><div class="bar"><span style="width:${v/m*100}%"></span></div></div>`).join("")}</div>
     </div>
-  </div>
-  <div class="grid g4 mb">${kinds.map(k=>`<div class="card kpi" style="cursor:pointer" onclick="S.f.kind='${k}';S.f.status='all';go('objects')">
-      <div class="label">${KIND_PLURAL[k]}</div><div class="value">${fmt(o[k].total)}</div>
-      <div class="row" style="font-size:12.5px"><span class="${o[k].unused?"badge warn":"badge ok"}">${o[k].unused?fmt(o[k].unused)+" inutilisé(s)":"tous utilisés"}</span></div>
-      <div class="bar"><span style="width:${o[k].total?o[k].unused/o[k].total*100:0}%"></span></div></div>`).join("")}</div>
-  ${top.length?`<div class="card tbl"><div class="row" style="padding:16px 16px 0"><h2>Points principaux</h2><span class="spacer"></span><span class="link" onclick="go('findings')">Tout voir →</span></div>${top.map(findingRow).join("")}</div>`:""}`;
+    <div class="card hot-card">
+      <div class="row"><h2 style="margin:0">Potentiel d'optimisation</h2></div>
+      <div class="kpi" style="margin-top:10px"><div class="value" style="font-size:54px">${fmt(unusedTotal)}<small style="color:rgba(255,255,255,.85)">objets inutilisés</small></div></div>
+      <p class="muted" style="margin:8px 0 14px;font-size:13px">${Math.round(h.unused_ratio*100)} % des mesures et colonnes ne servent à rien. Les supprimer allège le modèle, accélère l'actualisation et clarifie le rapport.</p>
+      <div class="row" style="gap:6px"><span class="badge">${s.findings.error} erreur${s.findings.error>1?"s":""}</span><span class="badge">${s.findings.warning} avertissement${s.findings.warning>1?"s":""}</span><span class="badge">${s.findings.info} conseil${s.findings.info>1?"s":""}</span></div>
+      <div style="margin-top:18px" class="row"><button class="btn primary" onclick="go('optimize')">Préparer l'optimisation<span class="go">${ic("arrow")}</span></button><button class="btn" onclick="S.f.status='unused';go('objects')">Voir les inutilisés</button></div>
+    </div>
+   </div>
+  </div>`;
 }
 
 function filteredObjects(){
@@ -525,11 +727,11 @@ function objLink(id){
 function openObj(id){
   const o = S.data.objects.find(x=>x.id===id); if(!o) return;
   const fs = S.data.findings.filter(f=>f.object_id===id);
-  $("#drawer").innerHTML = `<div class="row"><span class="badge pri">${esc(o.kind_label)}</span>${o.used?'<span class="badge ok">utilisé</span>':'<span class="badge warn">inutilisé</span>'}<span class="spacer"></span><button class="btn ghost" onclick="closeDrawer()">✕</button></div>
+  $("#drawer").innerHTML = `<div class="row"><span class="badge pri">${esc(o.kind_label)}</span>${o.used?'<span class="badge ok">utilisé</span>':'<span class="badge warn">inutilisé</span>'}<span class="spacer"></span><button class="btn icon ghost" aria-label="Fermer" onclick="closeDrawer()">${ic("x")}</button></div>
     <h1 style="margin-top:12px;word-break:break-word">${esc(o.kind==="relationship"?o.label:o.name)}</h1>
     <p class="sub">${o.table?"Table "+esc(o.table):""} ${o.data_type?" · "+esc(o.data_type):""} ${o.display_folder?" · dossier "+esc(o.display_folder):""}${o.size?" · "+fmtSize(o.size)+" en mémoire":""}</p>
     ${fs.map(f=>`<div class="banner ${f.severity==="error"?"err":f.severity==="warning"?"warn":"info"} mb" style="font-weight:500"><div><b>${esc(RULES[f.rule]||f.rule)}</b><br>${esc(f.message)}${f.recommendation?`<br><span style="opacity:.85">→ ${esc(f.recommendation)}</span>`:""}</div></div>`).join("")}
-    ${o.used?`<h2>Pourquoi est-il conservé ?</h2><ul class="chain mb">${o.why.length?o.why.map(w=>`<li>${objLink(w.source)} <span class="muted">— ${esc(w.kind)} →</span> ${objLink(w.target)}</li>`).join(""):`<li class="muted">Utilisé directement (${o.used_by.map(u=>USEDBY[u]).join(", ")})</li>`}</ul>`:
+    ${o.used?`<h2>Pourquoi est-il conservé ?</h2><ul class="chain mb">${o.why.length?o.why.map(w=>`<li>${objLink(w.source)} <span class="muted">· ${esc(w.kind)} ·</span> ${objLink(w.target)}</li>`).join(""):`<li class="muted">Utilisé directement (${o.used_by.map(u=>USEDBY[u]).join(", ")})</li>`}</ul>`:
       `<div class="banner warn mb">Aucun visuel, filtre, signet, rôle ou relation nécessaire n'utilise cet objet.</div>`}
     ${o.expression?`<h2>Expression</h2><pre class="code mb">${esc(o.expression)}</pre>`:""}
     <h2>Utilise (${o.dependencies.length})</h2><div class="chips mb">${o.dependencies.map(x=>`<span class="badge">${objLink(x)}</span>`).join("")||'<span class="muted">—</span>'}</div>
@@ -540,11 +742,11 @@ function openObj(id){
 function closeDrawer(){ $("#drawer")?.classList.remove("open"); $("#dbg")?.classList.remove("open"); }
 
 function findingRow(f){
-  const icon={error:"!",warning:"▲",info:"i"}[f.severity];
+  const icon=ic({error:"bang",warning:"alert",info:"info"}[f.severity]);
   return `<div class="finding"><div class="ficon ${f.severity}">${icon}</div><div style="flex:1;min-width:0">
-    <div class="row" style="gap:8px"><b>${esc(RULES[f.rule]||f.rule)}</b><span class="badge">${esc(CATS[f.category]||f.category)}</span></div>
+    <div class="row" style="gap:8px;margin-bottom:2px"><b>${esc(RULES[f.rule]||f.rule)}</b><span class="badge">${esc(CATS[f.category]||f.category)}</span></div>
     <div>${esc(f.message)}</div>
-    ${f.recommendation?`<div class="muted" style="font-size:13px">→ ${esc(f.recommendation)}</div>`:""}
+    ${f.recommendation?`<div class="muted" style="font-size:13px;margin-top:2px">${esc(f.recommendation)}</div>`:""}
     ${f.object_id?`<div style="font-size:13px;margin-top:2px">${objLink(f.object_id)}</div>`:""}
   </div></div>`;
 }
@@ -556,7 +758,7 @@ function findingsView(){
   <div class="toolbar"><div class="seg">${[["all","Tous"],["error","Erreurs"],["warning","Avertissements"],["info","Conseils"]].map(([v,l])=>`<button class="${ff.sev===v?"on":""}" onclick="S.ff.sev='${v}';render()">${l}</button>`).join("")}</div>
   <select class="input" onchange="S.ff.cat=this.value;render()"><option value="">Toutes les catégories</option>${cats.map(c=>`<option value="${c}" ${ff.cat===c?"selected":""}>${esc(CATS[c]||c)}</option>`).join("")}</select>
   <span class="spacer"></span><span class="muted">${list.length} constat(s)</span></div>
-  <div class="card tbl">${list.map(findingRow).join("")||'<div class="empty">Aucun constat 🎉</div>'}</div>`;
+  <div class="card tbl">${list.map(findingRow).join("")||'<div class="empty">Aucun constat.</div>'}</div>`;
 }
 function visualsView(){
   const d=S.data; const by={};
@@ -594,16 +796,16 @@ function optimize(){
    <div>
     ${KIND_ORDER.filter(k=>groups[k]).map(k=>groupBox("delete",k,KIND_PLURAL[k]+" à supprimer",groups[k])).join("")}
     ${hideIds.length?groupBox("hide","hide","Clés étrangères à masquer",hideIds.map(id=>d.objects.find(o=>o.id===id)).filter(Boolean)):""}
-    ${!Object.keys(groups).length&&!hideIds.length?'<div class="card empty">Rien à optimiser : aucun objet inutilisé 🎉</div>':""}
+    ${!Object.keys(groups).length&&!hideIds.length?'<div class="card empty">Rien à optimiser : aucun objet inutilisé.</div>':""}
    </div>
-   <div style="position:sticky;top:76px">
+   <div style="position:sticky;top:calc(var(--head-h) + 14px)">
     <div class="card">
       <h2>Plan</h2>
-      <div class="row mb"><span class="badge pri">${S.sel.delete.size} à supprimer</span><span class="badge info">${S.sel.hide.size} à masquer</span></div>
+      <div class="row mb"><span class="badge hot">${S.sel.delete.size} à supprimer</span><span class="badge info">${S.sel.hide.size} à masquer</span></div>
       <label class="row mb" style="gap:8px;cursor:pointer"><input type="checkbox" ${S.removePq?"checked":""} onchange="S.removePq=this.checked;render()"> Retirer aussi les colonnes supprimées dans Power Query <span class="muted" style="font-size:12px">(gain mémoire réel)</span></label>
       <div class="row">
-        <button class="btn" onclick="runPreview()" ${nsel?"":"disabled"}>👁 Aperçu sans écriture</button>
-        <button class="btn primary" onclick="confirmExecute()" ${fresh&&S.preview.validation.ok&&S.preview.plan.actions.length?"":"disabled"} title="Fais d'abord un aperçu">✦ Lancer l'optimisation</button>
+        <button class="btn" onclick="runPreview()" ${nsel?"":"disabled"}>${ic("eye")}Aperçu sans écriture</button>
+        <button class="btn primary" onclick="confirmExecute()" ${fresh&&S.preview.validation.ok&&S.preview.plan.actions.length?"":"disabled"} title="Fais d'abord un aperçu">Lancer l'optimisation<span class="go">${ic("arrow")}</span></button>
       </div>
       ${!fresh&&nsel?'<p class="muted" style="font-size:12.5px;margin:10px 0 0">Fais un aperçu pour vérifier l\'impact avant de lancer.</p>':""}
     </div>
@@ -629,15 +831,15 @@ function optimizeLive(){
     ${hT.length?groupBox("hide","table","Tables inutilisées à masquer",hT):""}
     ${hC.length?groupBox("hide","column","Colonnes inutilisées à masquer",hC):""}
     ${fk.length?groupBox("hide","fk","Clés étrangères à masquer",fk):""}
-    ${!ms.length&&!hT.length&&!hC.length&&!fk.length?'<div class="card empty">Rien à optimiser : aucun objet inutilisé 🎉</div>':""}
+    ${!ms.length&&!hT.length&&!hC.length&&!fk.length?'<div class="card empty">Rien à optimiser : aucun objet inutilisé.</div>':""}
    </div>
-   <div style="position:sticky;top:76px">
+   <div style="position:sticky;top:calc(var(--head-h) + 14px)">
     <div class="card">
       <h2>Plan</h2>
-      <div class="row mb"><span class="badge pri">${S.sel.delete.size} mesure(s) à supprimer</span><span class="badge info">${S.sel.hide.size} à masquer</span></div>
+      <div class="row mb"><span class="badge hot">${S.sel.delete.size} mesure(s) à supprimer</span><span class="badge info">${S.sel.hide.size} à masquer</span></div>
       <div class="row">
-        <button class="btn" onclick="runPreview()" ${nsel?"":"disabled"}>👁 Simulation</button>
-        <button class="btn primary" onclick="confirmExecute()" ${fresh&&S.preview.validation.ok&&S.preview.plan.actions.length?"":"disabled"} title="Fais d'abord une simulation">⚡ Appliquer dans Power BI Desktop</button>
+        <button class="btn" onclick="runPreview()" ${nsel?"":"disabled"}>${ic("eye")}Simulation</button>
+        <button class="btn primary" onclick="confirmExecute()" ${fresh&&S.preview.validation.ok&&S.preview.plan.actions.length?"":"disabled"} title="Fais d'abord une simulation">${ic("bolt")}Appliquer dans Power BI Desktop</button>
       </div>
       ${!fresh&&nsel?'<p class="muted" style="font-size:12.5px;margin:10px 0 0">La simulation vérifie en mémoire qu\'aucun visuel ni calcul ne casse, sans rien envoyer.</p>':""}
     </div>
@@ -651,7 +853,7 @@ function groupBox(set, key, title, items){
   const open = S.open[key]!==false;
   return `<div class="card tbl group"><div class="group-h" onclick="S.open['${key}']=${!open};render()">
      <input type="checkbox" ${nOn===ids.length?"checked":""} onclick="event.stopPropagation()" onchange='toggleGroup("${set}",${JSON.stringify(ids)},this.checked)'>
-     <span class="t">${esc(title)}</span><span class="badge">${nOn}/${ids.length}</span><span class="spacer"></span><span class="muted">${open?"▾":"▸"}</span></div>
+     <span class="t">${esc(title)}</span><span class="badge">${nOn}/${ids.length}</span><span class="spacer"></span><span class="muted" style="display:inline-flex;transform:rotate(${open?0:-90}deg);transition:transform .15s">${ic("chev")}</span></div>
      ${open?`<div class="items">${items.map(o=>`<label class="item"><input type="checkbox" ${S.sel[set].has(o.id)?"checked":""} onchange='toggleSel("${set}",${JSON.stringify(o.id)},this.checked)'>
        <span style="flex:1;min-width:0"><span class="name">${esc(o.label)}</span> ${o.calculated?'<span class="badge pri">calculé</span>':""} ${o.hidden?'<span class="badge">masqué</span>':""}</span>
        <span class="link" style="font-size:12px" onclick='event.preventDefault();openObj(${JSON.stringify(o.id)})'>détails</span></label>`).join("")}</div>`:""}
@@ -677,31 +879,31 @@ function actionList(p){
       <span style="flex:1;min-width:0">${esc(a.label)} <span class="muted">(${esc(S.data.kinds[a.kind]||a.kind)})</span></span>
       ${a.reason==="cascade"?`<span class="badge warn" title="Dépend de ${esc(lbl(a.cascade_from))}">en cascade</span>`:""}</div>`).join("")}</div></details>
     ${p.plan.blocked.length?`<details open><summary style="cursor:pointer;font-weight:700;margin:10px 0;color:var(--warn)">${p.plan.blocked.length} objet(s) bloqué(s)</summary>${p.plan.blocked.map(b=>`<div style="font-size:13px;padding:3px 0">${esc(b.label)} — <span class="muted">${esc(b.reason)}</span></div>`).join("")}</details>`:""}
-    ${(p.log?.warnings||[]).map(w=>`<div class="banner warn" style="margin-top:8px;font-size:13px">⚠ ${esc(w)}</div>`).join("")}
-    ${p.plan.notes.map(n=>`<div class="banner info" style="margin-top:8px;font-size:13px;font-weight:500">ℹ ${esc(n)}</div>`).join("")}`;
+    ${(p.log?.warnings||[]).map(w=>`<div class="banner warn" style="margin-top:8px;font-size:13px">${ic("alert")}<div>${esc(w)}</div></div>`).join("")}
+    ${p.plan.notes.map(n=>`<div class="banner info" style="margin-top:8px;font-size:13px;font-weight:500">${ic("info")}<div>${esc(n)}</div></div>`).join("")}`;
 }
 function previewPanel(p){
   const v=p.validation;
   return `<div class="card" style="margin-top:16px"><h2>${p.live?"Simulation (rien n'a été envoyé)":"Aperçu (aucun fichier modifié)"}</h2>
-    ${v.ok?'<div class="banner ok">✓ Vérification réussie : aucun visuel ni calcul cassé.</div>':`<div class="banner err">✕ Le plan casserait le projet :<br>${v.problems.map(esc).join("<br>")}</div>`}
+    ${v.ok?`<div class="banner ok">${ic("check")}<div>Vérification réussie : aucun visuel ni calcul cassé.</div></div>`:`<div class="banner err">${ic("x")}<div>Le plan casserait le projet :<br>${v.problems.map(esc).join("<br>")}</div></div>`}
     ${beforeAfter(p)}${actionList(p)}
-    ${p.log&&!p.live?`<details><summary style="cursor:pointer;font-weight:700;margin:10px 0">Fichiers concernés</summary><div class="mono" style="font-size:12px">${[...p.log.files_modified.map(f=>"✎ "+f),...p.log.files_deleted.map(f=>"🗑 "+f)].map(esc).join("<br>")}</div></details>`:""}
+    ${p.log&&!p.live?`<details><summary style="cursor:pointer;font-weight:700;margin:10px 0">Fichiers concernés</summary><div class="mono" style="font-size:12px">${[...p.log.files_modified.map(f=>"modifié  "+f),...p.log.files_deleted.map(f=>"supprimé  "+f)].map(esc).join("<br>")}</div></details>`:""}
   </div>`;
 }
 function resultPanel(r){
-  if(r.rolled_back) return `<div class="card mb"><div class="banner err">✕ La vérification a échoué : le projet a été restauré automatiquement depuis la sauvegarde.<br>${(r.validation.problems||[]).map(esc).join("<br>")}</div></div>`;
+  if(r.rolled_back) return `<div class="card mb"><div class="banner err">${ic("x")}<div>La vérification a échoué : le projet a été restauré automatiquement depuis la sauvegarde.<br>${(r.validation.problems||[]).map(esc).join("<br>")}</div></div></div>`;
   if(!r.plan.actions.length) return `<div class="card mb"><div class="banner info">Aucune action à appliquer.</div></div>`;
   if(r.live){
-    if(!r.validation.ok) return `<div class="card mb"><div class="banner err">✕ ${(r.validation.problems||[]).map(esc).join("<br>")}</div>${actionList(r)}</div>`;
-    return `<div class="card mb"><div class="banner ok">✓ Modifications appliquées dans Power BI Desktop et vérifiées. Pense à les enregistrer : Fichier › Enregistrer. Pour tout annuler : ferme Power BI Desktop sans enregistrer.</div>
+    if(!r.validation.ok) return `<div class="card mb"><div class="banner err">${ic("x")}<div>${(r.validation.problems||[]).map(esc).join("<br>")}</div></div>${actionList(r)}</div>`;
+    return `<div class="card mb"><div class="banner ok">${ic("check")}<div>Modifications appliquées dans Power BI Desktop et vérifiées. Pense à les enregistrer : Fichier › Enregistrer. Pour tout annuler : ferme Power BI Desktop sans enregistrer.</div></div>
     ${beforeAfter(r)}
     ${r.backup?`<div class="muted" style="font-size:13px;margin-top:6px">Copie de sécurité du .pbix (dernière version enregistrée) : <span class="mono">${esc(r.backup)}</span></div>`:""}
     ${actionList(r)}</div>`;
   }
-  return `<div class="card mb"><div class="banner ok">✓ Optimisation terminée et vérifiée. Ouvre le .pbip dans Power BI Desktop puis lance « Actualiser ».</div>
+  return `<div class="card mb"><div class="banner ok">${ic("check")}<div>Optimisation terminée et vérifiée. Ouvre le .pbip dans Power BI Desktop puis lance « Actualiser ».</div></div>
     ${beforeAfter(r)}
     <div class="row" style="margin-top:6px"><span class="muted" style="font-size:13px">Sauvegarde : <span class="mono">${esc(r.backup)}</span></span><span class="spacer"></span>
-    <button class="btn" onclick='askRestore(${JSON.stringify(r.backup)})'>⟲ Annuler (restaurer)</button></div>
+    <button class="btn" onclick='askRestore(${JSON.stringify(r.backup)})'>${ic("undo")}Annuler (restaurer)</button></div>
     ${actionList(r)}</div>`;
 }
 /* ---------------- dossiers de mesures ---------------- */
@@ -755,7 +957,7 @@ function foConfirm(){
     </div>`);
 }
 function foTree(tree){
-  return Object.entries(tree).map(([f,ms])=>`<div style="padding:4px 0"><b>📁 ${esc(f||"(sans dossier)")}</b> <span class="muted">(${ms.length})</span>
+  return Object.entries(tree).map(([f,ms])=>`<div style="padding:4px 0"><b>${ic("folder")} ${esc(f||"(sans dossier)")}</b> <span class="muted">(${ms.length})</span>
     <div class="muted" style="font-size:12.5px;padding-left:22px">${ms.map(esc).join(" · ")}</div></div>`).join("");
 }
 function foldersView(){
@@ -769,36 +971,36 @@ function foldersView(){
   const sel=(k,v,label)=>`<option value="${v}" ${String(o[k])===String(v)?"selected":""}>${label}</option>`;
   return `<h1>Dossiers de mesures</h1>
   <p class="sub">Range chaque mesure dans un dossier d'affichage selon la table de faits qu'elle agrège et son type de calcul (base, ratio, intelligence temporelle…). Les noms, formules et visuels ne changent pas. Tu peux corriger chaque dossier avant d'appliquer.</p>
-  ${r?(r.rolled_back?`<div class="card mb"><div class="banner err">✕ Vérification échouée : projet restauré depuis la sauvegarde.<br>${r.validation.problems.map(esc).join("<br>")}</div></div>`
-     : r.validation.ok?`<div class="card mb"><div class="banner ok">✓ ${r.count} mesure(s) rangée(s) et vérifiée(s). ${r.live?"Pense à enregistrer dans Power BI Desktop.":"Ouvre le .pbip dans Power BI Desktop pour voir le résultat."}</div>
-       ${r.backup&&!r.live?`<div class="row" style="margin-top:8px"><span class="muted" style="font-size:13px">Sauvegarde : <span class="mono">${esc(r.backup)}</span></span><span class="spacer"></span><button class="btn" onclick='askRestore(${JSON.stringify(r.backup)})'>⟲ Annuler (restaurer)</button></div>`:""}</div>`
-     : `<div class="card mb"><div class="banner err">✕ ${r.validation.problems.map(esc).join("<br>")}</div></div>`):""}
+  ${r?(r.rolled_back?`<div class="card mb"><div class="banner err">${ic("x")}<div>Vérification échouée : projet restauré depuis la sauvegarde.<br>${r.validation.problems.map(esc).join("<br>")}</div></div></div>`
+     : r.validation.ok?`<div class="card mb"><div class="banner ok">${ic("check")}<div>${r.count} mesure(s) rangée(s) et vérifiée(s). ${r.live?"Pense à enregistrer dans Power BI Desktop.":"Ouvre le .pbip dans Power BI Desktop pour voir le résultat."}</div></div>
+       ${r.backup&&!r.live?`<div class="row" style="margin-top:8px"><span class="muted" style="font-size:13px">Sauvegarde : <span class="mono">${esc(r.backup)}</span></span><span class="spacer"></span><button class="btn" onclick='askRestore(${JSON.stringify(r.backup)})'>${ic("undo")}Annuler (restaurer)</button></div>`:""}</div>`
+     : `<div class="card mb"><div class="banner err">${ic("x")}<div>${r.validation.problems.map(esc).join("<br>")}</div></div></div>`):""}
   <div class="card mb"><div class="row" style="gap:16px">
     <label>Mesures à ranger <select class="input" onchange="foOpt('scope',this.value)">${sel("scope","empty","seulement celles sans dossier")}${sel("scope","all","toutes (réorganiser)")}</select></label>
     <label>Niveau « table de faits » <select class="input" onchange="foOpt('domain',this.value)">${sel("domain","auto","automatique")}${sel("domain","always","toujours")}${sel("domain","never","jamais")}</select></label>
     <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" ${o.numbered?"checked":""} onchange="foOpt('numbered',this.checked)"> Numéroter les dossiers (1. Base, 2. Calculs…)</label>
-  </div>${p.notes.map(x=>`<div class="banner info" style="margin-top:10px;font-size:13px;font-weight:500">ℹ ${esc(x)}</div>`).join("")}</div>
+  </div>${p.notes.map(x=>`<div class="banner info" style="margin-top:10px;font-size:13px;font-weight:500">${ic("info")}<div>${esc(x)}</div></div>`).join("")}</div>
   <div class="grid" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);align-items:start">
    <div>${sug.length?Object.entries(byFolder).sort((a,b)=>a[0].localeCompare(b[0])).map(([f,items])=>`<div class="card tbl group">
-     <div class="group-h"><span class="t">📁 ${esc(f||"(sans dossier)")}</span><span class="badge">${items.length}</span></div>
+     <div class="group-h"><span class="t">${ic("folder")} ${esc(f||"(sans dossier)")}</span><span class="badge">${items.length}</span></div>
      <div class="items">${items.map(s=>{ const ch=foFolder(s)!==(s.current||""); return `<div class="item" style="align-items:center">
        <input type="checkbox" ${fo.sel.has(s.id)?"checked":""} ${ch?"":"disabled"} onchange='foToggle(${JSON.stringify(s.id)},this.checked)'>
        <span style="flex:1;min-width:0"><span class="name">${esc(s.name)}</span> <span class="muted" style="font-size:12px">${esc(s.table)} · ${esc(CAT_FR[s.category]||s.category)} · ${esc(s.reason)}</span>
          ${ch?`<div class="muted" style="font-size:12px">actuel : ${esc(s.current||"(sans dossier)")}</div>`:""}</span>
        <input class="input" style="width:240px;padding:6px 8px;font-size:13px" value="${esc(foFolder(s))}" title="Sous-dossiers séparés par \\" onchange='foEdit(${JSON.stringify(s.id)},this.value)'>
        </div>`; }).join("")}</div></div>`).join(""):'<div class="card empty">Aucune mesure dans ce modèle.</div>'}</div>
-   <div style="position:sticky;top:76px">
+   <div style="position:sticky;top:calc(var(--head-h) + 14px)">
     <div class="card"><h2>Plan</h2>
       <div class="row mb"><span class="badge pri">${n} mesure(s) à déplacer</span>
         <span class="spacer"></span><span class="link" style="font-size:12.5px" onclick="foToggleAll(true)">tout cocher</span><span class="link" style="font-size:12.5px" onclick="foToggleAll(false)">tout décocher</span></div>
       <div class="row">
-        <button class="btn" onclick="foRun(false)" ${n?"":"disabled"}>👁 Aperçu sans écriture</button>
-        <button class="btn primary" onclick="foConfirm()" ${fresh&&fo.preview.validation.ok&&fo.preview.count?"":"disabled"} title="Fais d'abord un aperçu">📁 Ranger les mesures</button>
+        <button class="btn" onclick="foRun(false)" ${n?"":"disabled"}>${ic("eye")}Aperçu sans écriture</button>
+        <button class="btn primary" onclick="foConfirm()" ${fresh&&fo.preview.validation.ok&&fo.preview.count?"":"disabled"} title="Fais d'abord un aperçu">${ic("folder")}Ranger les mesures</button>
       </div>
     </div>
     ${fresh?`<div class="card" style="margin-top:16px"><h2>Aperçu (aucun fichier modifié)</h2>
-      ${fo.preview.validation.ok?'<div class="banner ok">✓ Vérification réussie.</div>':`<div class="banner err">✕ ${fo.preview.validation.problems.map(esc).join("<br>")}</div>`}
-      ${(fo.preview.log?.warnings||[]).map(w=>`<div class="banner warn" style="margin-top:8px;font-size:13px">⚠ ${esc(w)}</div>`).join("")}
+      ${fo.preview.validation.ok?`<div class="banner ok">${ic("check")}<div>Vérification réussie.</div></div>`:`<div class="banner err">${ic("x")}<div>${fo.preview.validation.problems.map(esc).join("<br>")}</div></div>`}
+      ${(fo.preview.log?.warnings||[]).map(w=>`<div class="banner warn" style="margin-top:8px;font-size:13px">${ic("alert")}<div>${esc(w)}</div></div>`).join("")}
       <h2 style="margin-top:14px">Arborescence après rangement</h2><div style="max-height:420px;overflow:auto">${foTree(fo.preview.tree||{})}</div></div>`:""}
    </div>
   </div>`;
@@ -806,7 +1008,7 @@ function foldersView(){
 function backupsView(){
   const b=S.data.backups;
   return `<h1>Sauvegardes</h1><p class="sub">Créées automatiquement avant chaque optimisation, à côté du projet, dans le dossier <span class="mono">_pbicleaner_backups</span>.</p>
-  <div class="card tbl">${b.length?b.map(x=>`<div class="finding"><div class="ficon info">⟲</div><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="mono muted" style="font-size:12px;word-break:break-all">${esc(x.path)}</div></div>${x.kind==="pbix"?'<span class="badge">copie .pbix</span>':(x.kind==="data"?'<span class="badge info" style="align-self:center">données</span> ':"")+`<button class="btn" onclick='askRestore(${JSON.stringify(x.path)})'>Restaurer</button>`}</div>`).join(""):'<div class="empty">Aucune sauvegarde pour ce projet.</div>'}</div>`;
+  <div class="card tbl">${b.length?b.map(x=>`<div class="finding"><div class="ficon info">${ic("undo")}</div><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div class="mono muted" style="font-size:12px;word-break:break-all">${esc(x.path)}</div></div>${x.kind==="pbix"?'<span class="badge">copie .pbix</span>':(x.kind==="data"?'<span class="badge info" style="align-self:center">données</span> ':"")+`<button class="btn" onclick='askRestore(${JSON.stringify(x.path)})'>Restaurer</button>`}</div>`).join(""):'<div class="empty">Aucune sauvegarde pour ce projet.</div>'}</div>`;
 }
 /* ---------------- data removal ---------------- */
 function dataView(){
@@ -814,23 +1016,23 @@ function dataView(){
   const head = `<h1>Supprimer les données</h1><p class="sub">Retire les données importées et garde tout le reste (requêtes, modèle, mesures, rapport). Le fichier devient léger, à partager ou à archiver. Les données reviennent à la prochaine actualisation dans Power BI Desktop.</p>`;
   if(st.kind==="pbip"){
     if(!st.supported) return head+`<div class="banner warn">${esc(st.message||"Modèle introuvable.")}</div>`;
-    if(!st.has_data) return head+`<div class="card"><div class="banner ok">✓ Ce projet ne contient pas de données : il s'ouvrira vide dans Power BI Desktop, actualise-le pour recharger les données.</div></div>`;
+    if(!st.has_data) return head+`<div class="card"><div class="banner ok">${ic("check")}<div>Ce projet ne contient pas de données : il s'ouvrira vide dans Power BI Desktop, actualise-le pour recharger les données.</div></div></div>`;
     return head+`<div class="card">
       <div class="row"><div><div class="muted" style="font-size:13px;font-weight:600">Données importées</div><div style="font-size:26px;font-weight:700">${fmtSize(st.size)}</div></div></div>
       <div class="mono muted" style="font-size:12px;margin:10px 0;word-break:break-all">${st.files.map(x=>esc(x.path)+" · "+fmtSize(x.size)).join("<br>")}</div>
       <label class="row" style="gap:8px;margin:12px 0"><input type="checkbox" id="data-backup" checked> Garder une copie dans <span class="mono">_pbicleaner_backups</span> pour pouvoir annuler</label>
-      <button class="btn danger" onclick="confirmClearData()">⛁ Supprimer les données</button></div>`;
+      <button class="btn danger" onclick="confirmClearData()">${ic("db")}Supprimer les données</button></div>`;
   }
   if(st.kind==="pbix" && st.supported && typeof liveDataPanel==="function") return head+liveDataPanel(st);
   return head+`<div class="card"><div class="banner ${st.has_data?"warn":"info"}">${esc(st.message||"Suppression des données non disponible pour ce fichier.")}</div>${st.size?`<p class="muted">Données dans le fichier : ${fmtSize(st.size)}</p>`:""}</div>`;
 }
 function liveDataPanel(st){
-  const done = st.pbit ? `<div class="banner ok" style="margin-bottom:14px">✓ Copie sans données créée : <span class="mono" style="word-break:break-all">${esc(st.pbit)}</span></div>
+  const done = st.pbit ? `<div class="banner ok" style="margin-bottom:14px">${ic("check")}<div>Copie sans données créée : <span class="mono" style="word-break:break-all">${esc(st.pbit)}</span></div></div>
     <p class="muted" style="margin-top:0">Double-clique sur le .pbit pour l'ouvrir : Power BI Desktop demande les paramètres éventuels puis charge les données. Le .pbix d'origine n'a pas été modifié.</p>` : "";
   return `<div class="card">${done}
     <div class="muted" style="font-size:13px;font-weight:600">Données dans le .pbix</div><div style="font-size:26px;font-weight:700">${st.size?fmtSize(st.size):"?"}</div>
     <p class="muted">pbicleaner lit la structure du modèle ouvert dans Power BI Desktop et écrit, à côté du .pbix, une copie <b>.pbit</b> (modèle Power BI) : rapport, requêtes, mesures et relations, sans aucune donnée. Le .pbix d'origine n'est pas touché.</p>
-    <button class="btn primary" onclick="runClearData(false)">⛁ Créer la copie .pbit sans données</button></div>`;
+    <button class="btn primary" onclick="runClearData(false)">${ic("db")}Créer la copie .pbit sans données</button></div>`;
 }
 function confirmClearData(){
   const keep = $("#data-backup")?.checked !== false;
