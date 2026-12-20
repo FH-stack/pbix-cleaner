@@ -1,0 +1,18 @@
+table Marchés
+
+	column Code
+		dataType: string
+		sourceColumn: Code
+
+	column Libellé
+		dataType: string
+		sourceColumn: Libellé
+
+	partition Marchés = m
+		mode: import
+		source =
+				let
+					Source = Odbc.DataSource(DSN, [HierarchicalNavigation=true]),
+					Data = Source{[Schema="dbo",Item="dma_marches"]}[Data]
+				in
+					Data

@@ -1,0 +1,14 @@
+table 'Dates PQ'
+
+	column Jour
+		dataType: dateTime
+		sourceColumn: Jour
+
+	partition 'Dates PQ' = m
+		mode: import
+		source =
+				let
+					Source = List.Dates(#date(2020, 1, 1), 366, #duration(1, 0, 0, 0)),
+					Table = Table.FromList(Source, Splitter.SplitByNothing(), {"Jour"})
+				in
+					Table

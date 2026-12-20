@@ -222,6 +222,7 @@ class SemanticModel:
     root_path: Optional[str] = None
     warnings: list[str] = field(default_factory=list)
     sizes: dict[str, int] = field(default_factory=dict)  # node id -> bytes (live / vpax only)
+    cardinality: dict[str, int] = field(default_factory=dict)  # column id -> distinct values (vpax / pbix)
 
     # ---- lookup helpers (case-insensitive, like the engine) -----------------
     def find_table(self, name: str) -> Optional[Table]:

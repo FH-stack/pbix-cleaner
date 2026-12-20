@@ -1,0 +1,12 @@
+model Model
+	culture: fr-FR
+
+ref table Commandes
+ref table 'Commandes détail'
+ref table 'Synthèse marchés'
+ref table Marchés
+ref table Compta
+ref table 'Compta budget'
+ref table Calendrier
+ref table 'Calendrier 2017'
+ref table 'Dates PQ'

@@ -1,0 +1,12 @@
+{
+  "name": "grp1",
+  "position": {
+    "x": 0,
+    "y": 0,
+    "width": 300,
+    "height": 100
+  },
+  "visualGroup": {
+    "displayName": "Bandeau"
+  }
+}

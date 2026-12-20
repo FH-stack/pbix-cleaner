@@ -82,7 +82,7 @@ def _key(f) -> tuple:
 def validate(before: AnalysisResult, after: AnalysisResult, plan: Plan) -> dict:
     """Checks that nothing that worked before is broken after the cleanup."""
     problems: list[str] = []
-    bad_rules = {"BROKEN_REFERENCE", "UNRESOLVED_DAX_REFERENCE"}
+    bad_rules = {"BROKEN_REFERENCE", "UNRESOLVED_DAX_REFERENCE", "BOOKMARK_STALE_FIELD", "BOOKMARK_STALE_VISUAL"}
     before_bad = {_key(f) for f in before.findings if f.rule in bad_rules}
     for f in after.findings:
         if f.rule in bad_rules and _key(f) not in before_bad:
@@ -95,6 +95,20 @@ def validate(before: AnalysisResult, after: AnalysisResult, plan: Plan) -> dict:
         for w in model_after.warnings:
             if w not in known:
                 problems.append(f"modèle invalide : {w}")
+    # report weight: removed custom visuals are gone, and no visual lost its declaration
+    cv_before = {c.node_id: c for c in before.weight.custom_visuals}
+    cv_after = {c.node_id: c for c in after.weight.custom_visuals}
+    for nid, c in cv_after.items():
+        b = cv_before.get(nid)
+        if c.instances and not c.declared and b is not None and b.declared:
+            problems.append(f"visuel personnalisé utilisé mais plus déclaré : {c.friendly}")
+    for a in plan.actions:
+        if a.kind == "customvisual" and a.object_id in cv_after and cv_after[a.object_id].declared:
+            problems.append(f"visuel personnalisé non retiré : {a.label}")
+    fixed_after = {(f.rule, f.object_id or "") for f in after.findings if f.cleanup_action == "fix"}
+    for a in plan.actions:
+        if a.action == "fix" and (a.rule, a.object_id) in fixed_after:
+            problems.append(f"correction non appliquée : {a.label}")
     deleted = plan.ids("delete")
     for nid, info in before.usage.usage.items():
         if info.used and nid not in deleted and nid not in after.graph.nodes:
@@ -119,13 +133,13 @@ def _run_on(result: AnalysisResult, plan: Plan, sm_dir: Path, reports: dict[str,
 
 def preview(path: str | Path, delete: list[str], hide: Optional[list[str]] = None,
             extra_reports: Optional[list] = None, options: Optional[AnalysisOptions] = None,
-            remove_in_power_query: bool = True) -> dict:
+            remove_in_power_query: bool = True, fix: Optional[list[str]] = None) -> dict:
     """Dry-run: apply the plan on a temporary copy and analyse the result. Nothing is written."""
     before = analyze(path, extra_reports, options)
     if before.project.live:
-        return _live_run(before, delete, hide, options, dry_run=True)
+        return _live_run(before, delete, hide, options, dry_run=True, fix=fix)
     path = Path(path).resolve()
-    plan = build_plan(before, delete, hide)
+    plan = build_plan(before, delete, hide, fix)
     out = {"plan": plan.to_dict(), "dry_run": True}
     if not plan.actions:
         out.update({"validation": {"ok": True, "problems": []}, "log": None})
@@ -158,13 +172,14 @@ def preview(path: str | Path, delete: list[str], hide: Optional[list[str]] = Non
 
 def execute(path: str | Path, delete: list[str], hide: Optional[list[str]] = None,
             extra_reports: Optional[list] = None, options: Optional[AnalysisOptions] = None,
-            remove_in_power_query: bool = True) -> dict:
+            remove_in_power_query: bool = True, fix: Optional[list[str]] = None) -> dict:
     """Real run: backup, apply, validate; automatic rollback if validation fails."""
     before = analyze(path, extra_reports, options)
     if before.project.live:
-        return _live_run(before, delete, hide, options, dry_run=False, path=path, extra_reports=extra_reports)
+        return _live_run(before, delete, hide, options, dry_run=False, path=path, extra_reports=extra_reports,
+                         fix=fix)
     path = Path(path).resolve()
-    plan = build_plan(before, delete, hide)
+    plan = build_plan(before, delete, hide, fix)
     out = {"plan": plan.to_dict(), "dry_run": False}
     if not plan.actions:
         out.update({"validation": {"ok": True, "problems": []}, "backup": None, "log": None})
@@ -187,6 +202,10 @@ def execute(path: str | Path, delete: list[str], hide: Optional[list[str]] = Non
         return out
     out["rolled_back"] = False
     out.update(_summary_diff(before, after))
+    from .journal import append_entry
+
+    append_entry(backup.parent.parent, "optimisation", str(path), log.changes, str(backup),
+                 before.score.get("score"), after.score.get("score"))
     return out
 
 
@@ -238,6 +257,7 @@ def _analyze_bim(before: AnalysisResult, bim: dict, options) -> AnalysisResult:
     model = load_bim_dict(bim, source_format="live")
     model.name = before.project.model.name
     model.sizes = dict(before.project.model.sizes)
+    model.cardinality = dict(before.project.model.cardinality)
     proj = Project(source=before.project.source, model=model, reports=before.project.reports)
     proj.live = dict(before.project.live, bim=bim)
     return analyze_project(proj, options)
@@ -260,11 +280,12 @@ READ_ONLY_MSG = (
 )
 
 
-def _live_run(before: AnalysisResult, delete, hide, options, dry_run: bool, path=None, extra_reports=None) -> dict:
+def _live_run(before: AnalysisResult, delete, hide, options, dry_run: bool, path=None, extra_reports=None,
+              fix=None) -> dict:
     from ..loaders import live
 
     info = before.project.live
-    plan = build_plan(before, delete, hide)
+    plan = build_plan(before, delete, hide, fix)
     ops = live_operations(before, plan)
     out = {"plan": plan.to_dict(), "dry_run": dry_run, "live": True}
     if not ops:

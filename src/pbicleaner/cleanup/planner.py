@@ -10,6 +10,7 @@ Safety rules
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Optional
 
 from ..analysis.analyzer import AnalysisResult
@@ -17,16 +18,25 @@ from ..model import graph as g
 
 DELETABLE = {g.TABLE, g.COLUMN, g.MEASURE, g.HIERARCHY, g.RELATIONSHIP, g.EXPRESSION, g.FUNCTION}
 HIDEABLE = {g.TABLE, g.COLUMN, g.MEASURE}
+CUSTOM_VISUAL = "customvisual"  # report-level object (publicCustomVisuals), not a graph node
+FIX_RULES = {"BOOKMARK_STALE_VISUAL", "HARDCODED_CONNECTION", "MERGEABLE_TYPE_STEPS"}
+OPTIONAL_FIXES = {"MERGEABLE_TYPE_STEPS"}  # proposed, not ticked by default
+FIX_LABEL = {
+    "BOOKMARK_STALE_VISUAL": "Signet : type de visuel mis à jour",
+    "HARDCODED_CONNECTION": "Power Query : connexion remplacée par le paramètre",
+    "MERGEABLE_TYPE_STEPS": "Power Query : étapes de types fusionnées",
+}
 
 
 @dataclass
 class PlanAction:
-    action: str  # delete | hide
+    action: str  # delete | hide | fix
     object_id: str
     kind: str
     label: str
     reason: str  # selected | cascade
     cascade_from: Optional[str] = None
+    rule: Optional[str] = None  # fix: rule of the finding it corrects
 
     def to_dict(self) -> dict:
         return {k: v for k, v in self.__dict__.items() if v is not None}
@@ -66,8 +76,8 @@ def label_of(result: AnalysisResult, nid: str) -> str:
 
 
 def default_selection(result: AnalysisResult) -> dict:
-    """Everything the analysis marks as safely deletable / hideable."""
-    delete, hide = [], []
+    """Everything the analysis marks as safely deletable / hideable / fixable."""
+    delete, hide, fix = [], [], []
     for f in result.findings:
         if not f.object_id:
             continue
@@ -75,8 +85,11 @@ def default_selection(result: AnalysisResult) -> dict:
             delete.append(f.object_id)
         elif f.cleanup_action == "hide":
             hide.append(f.object_id)
+        elif f.cleanup_action == "fix" and f.rule not in OPTIONAL_FIXES:
+            fix.append(f.fix_key)
     model = result.project.model
     if model is not None and model.source_format == "live":
+        fix = []
         # Power BI Desktop only lets external tools delete measures: hide the rest instead
         graph = result.graph
         dead_tables = {graph.nodes[i].name for i in delete if i in graph.nodes and graph.nodes[i].kind == g.TABLE}
@@ -91,10 +104,51 @@ def default_selection(result: AnalysisResult) -> dict:
                     and not (n.kind != g.TABLE and n.table in dead_tables):
                 hide.append(nid)
         delete = keep_delete
-    return {"delete": sorted(set(delete)), "hide": sorted(set(hide))}
+    return {"delete": sorted(set(delete)), "hide": sorted(set(hide)), "fix": sorted(set(fix))}
 
 
-def build_plan(result: AnalysisResult, delete: list[str], hide: Optional[list[str]] = None) -> Plan:
+def _report_actions(result: AnalysisResult, delete: list[str], fix: list[str], live: bool,
+                    blocked: dict[str, str]) -> list[PlanAction]:
+    """Custom visuals to remove and automatic corrections (outside the dependency graph)."""
+    out: list[PlanAction] = []
+    cvs = {c.node_id: c for c in result.weight.custom_visuals}
+    folder_reports = {r.name for r in result.project.reports if r.root_path and Path(r.root_path).is_dir()}
+    for nid in delete:
+        if not nid.startswith(CUSTOM_VISUAL + ":"):
+            continue
+        cv = cvs.get(nid)
+        if cv is None:
+            blocked[nid] = "visuel personnalisé introuvable"
+        elif cv.instances:
+            blocked[nid] = f"visuel personnalisé utilisé ({cv.instances} instance(s))"
+        elif cv.source != "public":
+            blocked[nid] = "visuel privé importé dans le fichier : à supprimer dans Power BI Desktop"
+        elif live or cv.report not in folder_reports:
+            blocked[nid] = "le rapport est dans le .pbix : enregistre-le en .pbip pour modifier ses fichiers"
+        else:
+            out.append(PlanAction("delete", nid, CUSTOM_VISUAL,
+                                  f"Visuel personnalisé « {cv.friendly} » ({cv.report})", "selected"))
+    by_key = {f.fix_key: f for f in result.findings if f.fix_key}
+    for key in dict.fromkeys(fix or []):
+        f = by_key.get(key)
+        if f is None or f.rule not in FIX_RULES:
+            blocked[key] = "correction introuvable (déjà appliquée ?)"
+            continue
+        if live:
+            blocked[key] = "avec un .pbix ouvert, seules les mesures peuvent être modifiées : enregistre en .pbip"
+            continue
+        if f.rule == "BOOKMARK_STALE_VISUAL" and (f.details or {}).get("report") not in folder_reports:
+            blocked[key] = "le rapport est dans le .pbix : enregistre-le en .pbip"
+            continue
+        node = result.graph.nodes.get(f.object_id or "")
+        what = node.name if node else (f.object_id or "")
+        out.append(PlanAction("fix", f.object_id or "", f.rule, f"{FIX_LABEL[f.rule]} : {what}", "selected",
+                              rule=f.rule))
+    return out
+
+
+def build_plan(result: AnalysisResult, delete: list[str], hide: Optional[list[str]] = None,
+               fix: Optional[list[str]] = None) -> Plan:
     plan = Plan()
     graph = result.graph
     model = result.project.model
@@ -114,6 +168,8 @@ def build_plan(result: AnalysisResult, delete: list[str], hide: Optional[list[st
     used = result.usage.is_used
     planned: dict[str, PlanAction] = {}
     blocked: dict[str, str] = {}
+    extra = _report_actions(result, delete, fix or [], live, blocked)
+    delete = [d for d in delete if not d.startswith(CUSTOM_VISUAL + ":")]
 
     def members(nid: str) -> list[str]:
         node = graph.nodes[nid]
@@ -197,7 +253,8 @@ def build_plan(result: AnalysisResult, delete: list[str], hide: Optional[list[st
         planned[nid] = PlanAction("hide", nid, node.kind, label_of(result, nid), "selected")
 
     order = {g.TABLE: 0, g.RELATIONSHIP: 1, g.HIERARCHY: 2, g.MEASURE: 3, g.COLUMN: 4, g.EXPRESSION: 5, g.FUNCTION: 6}
-    plan.actions = sorted(planned.values(), key=lambda a: (a.action, order.get(a.kind, 9), a.label.lower()))
+    plan.actions = sorted(list(planned.values()) + extra,
+                          key=lambda a: (a.action, order.get(a.kind, 9), a.label.lower()))
     plan.blocked = [{"object_id": k, "label": label_of(result, k), "reason": v} for k, v in blocked.items()]
     if live:
         if plan.actions:

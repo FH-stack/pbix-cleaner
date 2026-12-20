@@ -1,0 +1,9 @@
+table Compta
+
+	column Compte
+		dataType: string
+		sourceColumn: Compte
+
+	partition Compta = m
+		mode: import
+		source = Sql.Database("srv-sql01", "gafi"){[Name="gafi_compta",Kind="Table"]}[Data]

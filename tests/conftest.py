@@ -32,3 +32,15 @@ def pq_result(powerquery_demo):
     from pbicleaner import analyze
 
     return analyze(powerquery_demo)
+
+
+@pytest.fixture(scope="session")
+def perf_demo() -> Path:
+    return FIXTURES / "PerfDemo"
+
+
+@pytest.fixture(scope="session")
+def perf_result(perf_demo):
+    from pbicleaner import analyze
+
+    return analyze(perf_demo)

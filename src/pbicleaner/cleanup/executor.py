@@ -18,7 +18,8 @@ from ..analysis.analyzer import AnalysisResult
 from ..loaders.tmdl import TmdlNode, _indent_of, parse_tmdl
 from ..model import graph as g
 from ..model.semantic import SemanticModel, SourceSpan
-from .planner import Plan
+from . import fixes
+from .planner import CUSTOM_VISUAL, Plan
 
 STEP_NAME = '#"pbicleaner - colonnes supprimées"'
 
@@ -45,6 +46,10 @@ class ExecutionLog:
             "files_modified": sorted(self.files_modified),
             "files_deleted": sorted(self.files_deleted),
         }
+
+
+def graph_name(object_id: str) -> str:
+    return object_id.split(":", 1)[-1]
 
 
 class Executor:
@@ -96,7 +101,17 @@ class Executor:
         deleted_hier: set[tuple[str, str]] = set()
         removed_source_cols: dict[str, list[str]] = defaultdict(list)
 
+        # report files and in-place Power Query corrections first: they keep the
+        # line count, so the line edits registered below stay valid
         for a in self.plan.actions:
+            if a.action == "fix":
+                self._fix(a)
+            elif a.kind == CUSTOM_VISUAL:
+                self._remove_custom_visual(a)
+
+        for a in self.plan.actions:
+            if a.action == "fix" or a.kind == CUSTOM_VISUAL:
+                continue
             node = graph.nodes[a.object_id]
             if a.action == "delete":
                 if node.kind == g.TABLE:
@@ -160,6 +175,72 @@ class Executor:
                 self._remove_in_power_query(table, cols)
         self._write()
         return self.log
+
+    # ---- report files / automatic corrections ----------------------------------
+    def _report(self, name: str):
+        rep = next((r for r in self.result.project.reports if r.name == name), None)
+        return rep, self.report_dirs.get(name)
+
+    def _remove_custom_visual(self, a) -> None:
+        cv = next((c for c in self.result.weight.custom_visuals if c.node_id == a.object_id), None)
+        rep, rdir = self._report(cv.report) if cv else (None, None)
+        f = fixes.remove_custom_visual(rep, rdir, cv.name) if rep and rdir else None
+        if f is None:
+            self.log.warnings.append(f"{a.label} : déclaration introuvable dans le rapport, ignoré")
+            return
+        self.log.files_modified.add(str(f))
+        self.log.changes.append(f"Retiré de publicCustomVisuals : {cv.friendly} ({cv.name})")
+
+    def _finding(self, a):
+        return next((f for f in self.result.findings if f.rule == a.rule and (f.object_id or "") == a.object_id), None)
+
+    def _fix(self, a) -> None:
+        f = self._finding(a)
+        if f is None:
+            self.log.warnings.append(f"{a.label} : constat introuvable, ignoré")
+            return
+        d = f.details or {}
+        if a.rule == "BOOKMARK_STALE_VISUAL":
+            rep, rdir = self._report(d.get("report"))
+            path = fixes.fix_bookmark(rep, rdir, d["bookmark"], d["visuals"]) if rep and rdir else None
+            if path is None:
+                self.log.warnings.append(f"{a.label} : signet introuvable ou déjà à jour")
+                return
+            self.log.files_modified.add(str(path))
+            for v in d["visuals"]:
+                self.log.changes.append(
+                    f"Signet {d['bookmark']} : visuel {v['visual']} {v['recorded']} → {v['current']}"
+                    + (" (tri enregistré retiré)" if v.get("order_by") else ""))
+            return
+        spans = self._m_spans(a.object_id)
+        if not spans:
+            self.log.warnings.append(f"{a.label} : position du code M inconnue, non corrigé")
+            return
+        done = []
+        for span in spans:
+            path = self._abs(span)
+            lines = self._lines(path)
+            if a.rule == "HARDCODED_CONNECTION":
+                done += fixes.replace_hardcoded(lines, span.start_line - 1, span.end_line, d.get("hits", []))
+            else:
+                done += fixes.merge_type_steps(lines, span.start_line - 1, span.end_line)
+            if done:
+                self.edits[path]  # noqa: B018 - registers the file for writing
+        if not done:
+            self.log.warnings.append(f"{a.label} : code M non reconnu, non corrigé")
+            return
+        what = "connexion remplacée par le paramètre" if a.rule == "HARDCODED_CONNECTION" else "étapes fusionnées"
+        self.log.changes.append(f"Power Query '{graph_name(a.object_id)}' : {what} ({'; '.join(done)})")
+
+    def _m_spans(self, object_id: str) -> list[SourceSpan]:
+        kind, name = object_id.split(":", 1)
+        if kind == g.TABLE:
+            t = self.model.find_table(name)
+            return [p.span for p in (t.partitions if t else []) if p.kind == "m" and p.span]
+        if kind == g.EXPRESSION and name in self.model.expressions:
+            sp = self.model.expressions[name].span
+            return [sp] if sp else []
+        return []
 
     # ---- hide ----------------------------------------------------------------
     def _hide(self, node, label: str) -> None:

@@ -1,0 +1,11 @@
+relationship r_cmd_date
+	fromColumn: Commandes.Date
+	toColumn: Calendrier.Date
+
+relationship r_cmd_marche
+	fromColumn: Commandes.Marché
+	toColumn: Marchés.Code
+
+relationship r_detail_cmd
+	fromColumn: 'Commandes détail'.Id
+	toColumn: Commandes.Id

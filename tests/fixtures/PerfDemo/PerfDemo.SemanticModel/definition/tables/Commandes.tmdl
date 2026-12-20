@@ -1,0 +1,34 @@
+table Commandes
+
+	measure 'Montant total' = SUM(Commandes[Montant])
+		formatString: #,0
+
+	measure 'Nb commandes' = COUNTROWS(Commandes)
+		formatString: 0
+
+	column Id
+		dataType: int64
+		sourceColumn: Id
+
+	column Montant
+		dataType: decimal
+		sourceColumn: Montant
+
+	column Date
+		dataType: dateTime
+		sourceColumn: Date
+
+	column Marché
+		dataType: string
+		sourceColumn: Marché
+
+	partition Commandes = m
+		mode: import
+		source =
+				let
+					Source = Odbc.DataSource("dsn=GAFI_PROD", [HierarchicalNavigation=true]),
+					Data = Source{[Schema="dbo",Item="demap_commandes"]}[Data],
+					#"Type modifié" = Table.TransformColumnTypes(Data,{{"Id", Int64.Type}, {"Montant", type number}}),
+					#"Type modifié1" = Table.TransformColumnTypes(#"Type modifié",{{"Date", type date}, {"Marché", type text}})
+				in
+					#"Type modifié1"

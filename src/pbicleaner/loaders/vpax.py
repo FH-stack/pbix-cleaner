@@ -92,6 +92,70 @@ def _sizes(view: dict) -> dict[str, int]:
     return out
 
 
+def _cardinality(view: dict) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for c in view.get("Columns", []):
+        t, n = c.get("TableName"), c.get("ColumnName")
+        card = c.get("ColumnCardinality")
+        if t and n and card is not None and not str(n).startswith("RowNumber-"):
+            try:
+                out[g.column_id(t, n)] = int(card)
+            except (TypeError, ValueError):
+                pass
+    return out
+
+
+def read_vpax_stats(path: Path | str) -> tuple[dict[str, int], dict[str, int]]:
+    """(sizes, cardinalities) of a .vpax, keyed by node id."""
+    with zipfile.ZipFile(path) as z:
+        names = {n.lower(): n for n in z.namelist()}
+        if "daxvpaview.json" not in names:
+            raise ValueError(f"{Path(path).name} : pas de DaxVpaView.json (statistiques absentes du .vpax)")
+        view = _read_json(z, names["daxvpaview.json"])
+    return _sizes(view), _cardinality(view)
+
+
+def attach_vpax_sizes(project, vpax: Path | str) -> None:
+    """Combine an offline analysis (.pbip) with the sizes of a .vpax exported from the same model."""
+    if project.model is None:
+        project.warnings.append("fichier .vpax ignoré : aucun modèle chargé")
+        return
+    try:
+        sizes, cards = read_vpax_stats(vpax)
+    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+        project.warnings.append(f"fichier .vpax illisible : {exc}")
+        return
+    model = project.model
+    matched_sizes: dict[str, int] = {}
+    matched_cards: dict[str, int] = {}
+    cols = 0
+    missing = 0
+    for nid, size in sizes.items():
+        kind, rest = nid.split(":", 1)
+        if kind == g.COLUMN:
+            cols += 1
+            tname, cname = rest[:-1].rsplit("[", 1)
+            c = model.find_column(tname, cname)
+            if c is None:
+                missing += 1
+                continue
+            key = g.column_id(c.table, c.name)
+            matched_sizes[key] = size
+            if nid in cards:
+                matched_cards[key] = cards[nid]
+        elif kind == g.TABLE:
+            t = model.find_table(rest)
+            if t is not None:
+                matched_sizes[g.table_id(t.name)] = size
+    model.sizes = matched_sizes
+    model.cardinality = matched_cards
+    project.vpax = str(vpax)
+    if cols and missing:
+        project.warnings.append(
+            f"fichier .vpax : {missing} colonne(s) sur {cols} absentes du projet (export d'une autre version du "
+            "modèle ?). Leurs tailles sont ignorées.")
+
+
 def load_vpax(path: Path | str) -> SemanticModel:
     path = Path(path)
     with zipfile.ZipFile(path) as z:
@@ -106,7 +170,9 @@ def load_vpax(path: Path | str) -> SemanticModel:
             raise ValueError(f"{path.name} : ni Model.bim ni DaxModel.json, ce n'est pas un .vpax valide")
         if "daxvpaview.json" in names:
             try:
-                m.sizes = _sizes(_read_json(z, names["daxvpaview.json"]))
+                view = _read_json(z, names["daxvpaview.json"])
+                m.sizes = _sizes(view)
+                m.cardinality = _cardinality(view)
             except ValueError:
                 pass
     if m.name in ("Model", "", "SemanticModel"):

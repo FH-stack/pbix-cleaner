@@ -1,0 +1,15 @@
+table 'Synthèse marchés'
+
+	column Marché
+		dataType: string
+		sourceColumn: Marché
+
+	partition 'Synthèse marchés' = m
+		mode: import
+		source =
+				let
+					Source = Odbc.DataSource(DSN, [HierarchicalNavigation=true]),
+					Cmd = Source{[Schema="dbo",Item="demap_commandes"]}[Data],
+					Groupé = Table.Group(Cmd, {"Marché"}, {{"Nb", each Table.RowCount(_), Int64.Type}})
+				in
+					Groupé

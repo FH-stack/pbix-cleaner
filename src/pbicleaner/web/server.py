@@ -27,6 +27,7 @@ from ..analysis.analyzer import AnalysisOptions, analyze
 from ..cleanup.data import DataError, clear_project_data, pbit_from_pbix, data_status, is_data_backup
 from ..cleanup.runner import execute, preview, restore_backup
 from ..export import default_name, export_html, export_xlsx
+from ..export.doc import export_doc_html, export_doc_md
 from ..loaders import live
 from ..loaders.project import is_live_path
 from ..organize.apply import SUPPORTED as FOLDER_FORMATS
@@ -109,14 +110,25 @@ def pick_path(mode: str) -> str | None:
     return str(Path(p)) if p else None
 
 
+def _key(body: dict) -> str:
+    return json.dumps([body["path"], body.get("reports") or [], body.get("vpax") or None,
+                       body.get("heavy_page") or None])
+
+
 def _cached(body: dict):
     path, reports = body["path"], body.get("reports") or []
-    key = json.dumps([path, reports])
-    return _last["result"] if _last.get("key") == key else analyze(path, reports, _options(body))
+    return _last["result"] if _last.get("key") == _key(body) else analyze(path, reports, _options(body))
 
 
 def _options(body: dict) -> AnalysisOptions:
-    return AnalysisOptions(include_rls=body.get("include_rls", True), keep=body.get("keep", []))
+    opts = AnalysisOptions(include_rls=body.get("include_rls", True), keep=body.get("keep", []),
+                           vpax=(body.get("vpax") or "").strip().strip('"') or None)
+    try:
+        if body.get("heavy_page"):
+            opts.heavy_page_threshold = max(1, int(body["heavy_page"]))
+    except (TypeError, ValueError):
+        pass
+    return opts
 
 
 def _backups_for(path: str, pbix: str | None = None) -> list[dict]:
@@ -194,36 +206,39 @@ class Handler(BaseHTTPRequestHandler):
                 payload["reports_extra"] = reports
                 payload["backups"] = _backups_for(path, info.get("pbix") if info else None)
                 payload["data"] = data_status(path, payload["live"])
-                _last.update({"key": json.dumps([path, reports]), "result": res})
+                payload["heavy_page"] = body.get("heavy_page") or None
+                _last.update({"key": _key(dict(body, path=path)), "result": res})
                 remembered = info.get("pbix") if info and info.get("pbix") else path
                 if not is_live_path(remembered):
                     _remember(remembered, payload)
                 self._json(payload)
             elif route == "/api/export":
                 path = body["path"]
-                reports = body.get("reports") or []
-                key = json.dumps([path, reports])
-                res = _last["result"] if _last.get("key") == key else analyze(path, reports, _options(body))
+                res = _cached(body)
                 fmt = body.get("format", "html")
-                suffix = "xlsx" if fmt == "xlsx" else "html"
+                suffix = {"xlsx": "xlsx", "doc-md": "md"}.get(fmt, "html")
+                writer = {"xlsx": export_xlsx, "doc-html": export_doc_html, "doc-md": export_doc_md}.get(fmt, export_html)
                 with tempfile.TemporaryDirectory() as tmp:
                     out = Path(tmp) / f"export.{suffix}"
-                    (export_xlsx if fmt == "xlsx" else export_html)(res, out, path)
+                    writer(res, out, path)
                     data = out.read_bytes()
-                name = default_name(res, suffix)
+                name = default_name(res, suffix, doc=fmt.startswith("doc"))
+                ctype = {"xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                         "md": "text/markdown; charset=utf-8"}.get(suffix, "text/html; charset=utf-8")
                 self.send_response(200)
-                self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                                 if fmt == "xlsx" else "text/html; charset=utf-8")
+                self.send_header("Content-Type", ctype)
                 self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{quote(name)}")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
             elif route == "/api/preview":
                 self._json(preview(body["path"], body.get("delete", []), body.get("hide", []),
-                                   body.get("reports") or [], _options(body), body.get("remove_pq", True)))
+                                   body.get("reports") or [], _options(body), body.get("remove_pq", True),
+                                   body.get("fix", [])))
             elif route == "/api/execute":
                 self._json(execute(body["path"], body.get("delete", []), body.get("hide", []),
-                                   body.get("reports") or [], _options(body), body.get("remove_pq", True)))
+                                   body.get("reports") or [], _options(body), body.get("remove_pq", True),
+                                   body.get("fix", [])))
             elif route == "/api/clear-data":
                 path = body["path"]
                 info = body.get("live")

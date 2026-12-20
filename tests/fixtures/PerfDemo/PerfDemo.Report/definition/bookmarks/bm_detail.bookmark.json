@@ -1,0 +1,46 @@
+{
+  "name": "bm_detail",
+  "displayName": "Vue détail",
+  "explorationState": {
+    "version": "1.3",
+    "activeSection": "detail",
+    "sections": {
+      "detail": {
+        "visualContainers": {
+          "kpi1": {
+            "singleVisual": {
+              "visualType": "AdvanceCardE03760C5AB684758B56AA29F9E6C257B",
+              "objects": {},
+              "orderBy": [
+                {
+                  "Direction": 2,
+                  "Expression": {
+                    "Measure": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Commandes"
+                        }
+                      },
+                      "Property": "Montant total"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "t2": {
+            "singleVisual": {
+              "visualType": "tableEx"
+            }
+          }
+        }
+      }
+    }
+  },
+  "options": {
+    "targetVisualNames": [
+      "kpi1",
+      "t2"
+    ]
+  }
+}

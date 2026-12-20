@@ -7,6 +7,7 @@ from typing import Any, Optional
 
 from ..model.report import (
     Bookmark,
+    CustomVisualDecl,
     DatasetReference,
     Page,
     Report,
@@ -80,6 +81,41 @@ def _dataset_reference(report_dir: Path) -> Optional[DatasetReference]:
     return None
 
 
+def _custom_visuals(data: dict) -> list[CustomVisualDecl]:
+    """``publicCustomVisuals`` (AppSource) + custom visual resource packages (private / organisational)."""
+    out: list[CustomVisualDecl] = []
+    seen: set[str] = set()
+    for name in data.get("publicCustomVisuals") or []:
+        if isinstance(name, str) and name not in seen:
+            seen.add(name)
+            out.append(CustomVisualDecl(name, "public"))
+    for pkg in data.get("resourcePackages") or []:
+        if not isinstance(pkg, dict):
+            continue
+        rp = pkg.get("resourcePackage", pkg)  # legacy wraps each package
+        ptype = rp.get("type")
+        is_cv = ptype == 0 if isinstance(ptype, int) else "customvisual" in str(ptype or "").lower()
+        name = rp.get("name")
+        if is_cv and isinstance(name, str) and name not in seen:
+            seen.add(name)
+            out.append(CustomVisualDecl(name, "private"))
+    return out
+
+
+def _visual_states(es: dict) -> list[dict]:
+    """Visual states recorded by a bookmark: page, visual name, visualType, orderBy present."""
+    out = []
+    for pid, sec in ((es or {}).get("sections") or {}).items():
+        if not isinstance(sec, dict):
+            continue
+        for vname, vc in (sec.get("visualContainers") or {}).items():
+            sv = (vc or {}).get("singleVisual") if isinstance(vc, dict) else None
+            if isinstance(sv, dict) and sv.get("visualType"):
+                out.append({"page": pid, "visual": vname, "visual_type": sv["visualType"],
+                            "order_by": bool(sv.get("orderBy"))})
+    return out
+
+
 # --------------------------------------------------------------------------- #
 # PBIR (definition/ folder, one JSON file per page / visual / bookmark)
 # --------------------------------------------------------------------------- #
@@ -96,7 +132,9 @@ def load_pbir(report_dir: Path | str) -> Report:
     )
     rj = definition / "report.json"
     if rj.exists():
-        rep.filters = _filters(_read_json(rj).get("filterConfig"), "report", "report", False)
+        rj_data = _read_json(rj)
+        rep.filters = _filters(rj_data.get("filterConfig"), "report", "report", False)
+        rep.custom_visuals = _custom_visuals(rj_data)
 
     order: list[str] = []
     pages_json = definition / "pages" / "pages.json"
@@ -136,6 +174,7 @@ def load_pbir(report_dir: Path | str) -> Report:
                 parent_group=vj.get("parentGroupName"),
                 source_file=str(vf.relative_to(report_dir)),
             )
+            visual.has_query = bool(visual.refs) or bool((vis.get("query") or {}).get("queryState"))
             visual.filters = _filters(vj.get("filterConfig"), "visual", vid, False)
             page.visuals.append(visual)
         rep.pages.append(page)
@@ -158,7 +197,7 @@ def load_pbir(report_dir: Path | str) -> Report:
 
 
 def _bookmark(bj: dict, groups: dict[str, str], source: Optional[str], legacy: bool) -> Bookmark:
-    es = bj.get("explorationState") or {}
+    es = _loads_maybe(bj.get("explorationState")) or {}
     bid = bj.get("name", "")
     return Bookmark(
         id=bid,
@@ -168,6 +207,7 @@ def _bookmark(bj: dict, groups: dict[str, str], source: Optional[str], legacy: b
         target_visuals=list((bj.get("options") or {}).get("targetVisualNames", []) or []),
         group=groups.get(bid),
         source_file=source,
+        visual_states=_visual_states(es),
     )
 
 
@@ -194,6 +234,7 @@ def _report_measures(data: Any) -> list[ReportMeasureDef]:
 def load_legacy_layout(data: dict, name: str, root_path: Optional[str] = None) -> Report:
     rep = Report(name=name, format="legacy", root_path=root_path)
     rep.filters = _filters(data.get("filters"), "report", "report", True)
+    rep.custom_visuals = _custom_visuals(data)
     config = _loads_maybe(data.get("config")) or {}
 
     for idx, sec in enumerate(data.get("sections", [])):
@@ -226,6 +267,7 @@ def load_legacy_layout(data: dict, name: str, root_path: Optional[str] = None) -
                 parent_group=vconf.get("parentGroupName"),
                 is_hidden=bool(sv.get("display", {}).get("mode") == "hidden"),
             )
+            visual.has_query = bool(visual.refs) or bool(payload["query"]) or bool(sv.get("prototypeQuery"))
             visual.filters = _filters(vc.get("filters"), "visual", vid, True)
             page.visuals.append(visual)
         rep.pages.append(page)

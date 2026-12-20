@@ -1,0 +1,14 @@
+table 'Compta budget'
+
+	column Compte
+		dataType: string
+		sourceColumn: Compte
+
+	partition 'Compta budget' = m
+		mode: import
+		source =
+				let
+					Source = Sql.Database(Serveur, "gafi"),
+					Compta = Source{[Name="gafi_compta",Kind="Table"]}[Data]
+				in
+					Compta

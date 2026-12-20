@@ -1,0 +1,15 @@
+table Calendrier
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		sourceColumn: [Date]
+
+	column Année
+		dataType: int64
+		sourceColumn: [Année]
+
+	partition Calendrier = calculated
+		mode: import
+		source = ADDCOLUMNS(CALENDAR(DATE(2011, 1, 1), DATE(2026, 12, 31)), "Année", YEAR([Date]))

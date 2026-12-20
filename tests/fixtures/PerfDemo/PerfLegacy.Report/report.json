@@ -1,0 +1,32 @@
+{
+  "config": "{\"bookmarks\": [{\"name\": \"lbm1\", \"displayName\": \"Signet legacy\", \"explorationState\": {\"version\": \"1.3\", \"activeSection\": \"s1\", \"sections\": {\"s1\": {\"visualContainers\": {\"lkpi\": {\"singleVisual\": {\"visualType\": \"AdvanceCardE03760C5AB684758B56AA29F9E6C257B\", \"orderBy\": [{\"Direction\": 2}]}}}}}}}]}",
+  "publicCustomVisuals": [
+    "AdvanceCardE03760C5AB684758B56AA29F9E6C257B",
+    "WordCloud1447959067750"
+  ],
+  "sections": [
+    {
+      "name": "s1",
+      "displayName": "Page legacy",
+      "ordinal": 0,
+      "config": "{}",
+      "filters": "[]",
+      "visualContainers": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 80,
+          "config": "{\"name\": \"lkpi\", \"singleVisual\": {\"visualType\": \"card\", \"projections\": {\"Values\": [{\"queryRef\": \"Commandes.Montant total\"}]}, \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"c\", \"Entity\": \"Commandes\", \"Type\": 0}], \"Select\": [{\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"c\"}}, \"Property\": \"Montant total\"}, \"Name\": \"Commandes.Montant total\"}]}}}"
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 80,
+          "config": "{\"name\": \"ladv\", \"singleVisual\": {\"visualType\": \"AdvanceCardE03760C5AB684758B56AA29F9E6C257B\", \"projections\": {\"Values\": [{\"queryRef\": \"Commandes.Montant total\"}]}, \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"c\", \"Entity\": \"Commandes\", \"Type\": 0}], \"Select\": [{\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"c\"}}, \"Property\": \"Montant total\"}, \"Name\": \"Commandes.Montant total\"}]}}}"
+        }
+      ]
+    }
+  ]
+}
