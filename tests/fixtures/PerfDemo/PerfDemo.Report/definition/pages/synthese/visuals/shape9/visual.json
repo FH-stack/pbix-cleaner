@@ -1,0 +1,12 @@
+{
+  "name": "shape9",
+  "position": {
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 80
+  },
+  "visual": {
+    "visualType": "shape"
+  }
+}

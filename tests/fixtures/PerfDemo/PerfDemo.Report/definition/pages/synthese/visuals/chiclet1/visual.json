@@ -1,0 +1,34 @@
+{
+  "name": "chiclet1",
+  "position": {
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 80
+  },
+  "visual": {
+    "visualType": "ChicletSlicer1448559807354",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Marchés"
+                    }
+                  },
+                  "Property": "Libellé"
+                }
+              },
+              "queryRef": "Marchés.Libellé",
+              "nativeQueryRef": "Libellé"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

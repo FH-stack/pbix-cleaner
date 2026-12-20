@@ -4,6 +4,7 @@
     pbicleaner why <path> "measure:Sales[Total Sales]"
     pbicleaner clear-data <path> [--no-backup]
     pbicleaner organize <path> [--all] [--domain auto|always|never] [--no-numbers] [--apply]
+    pbicleaner doc <path> [--html doc.html] [--md doc.md] [--vpax tailles.vpax]
 """
 from __future__ import annotations
 
@@ -94,6 +95,16 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--all", action="store_true", help="also print info-level findings")
     a.add_argument("--html", dest="html_out", help="rapport HTML interactif autonome")
     a.add_argument("--xlsx", dest="xlsx_out", help="classeur Excel multi-onglets")
+    a.add_argument("--vpax", help="fichier .vpax du même modèle : tailles et cardinalités réelles")
+    a.add_argument("--heavy-page", type=int, default=None,
+                   help="seuil « page lourde » (nombre d'objets par page, 25 par défaut)")
+
+    dc = sub.add_parser("doc", help="documentation technique (pages, tables, mesures, relations, Power Query, journal)")
+    dc.add_argument("path")
+    dc.add_argument("--report", action="append", default=[])
+    dc.add_argument("--html", dest="html_out", help="documentation HTML autonome")
+    dc.add_argument("--md", dest="md_out", help="documentation Markdown")
+    dc.add_argument("--vpax", help="fichier .vpax du même modèle (tailles des colonnes)")
 
     w = sub.add_parser("why", help="explain why an object is used (or that it is not)")
     w.add_argument("path")
@@ -173,8 +184,22 @@ def main(argv: list[str] | None = None) -> int:
         if not args.apply and out["count"]:
             print("Aperçu seulement : relance avec --apply pour écrire.")
         return 0 if v["ok"] else 1
+    if args.cmd == "doc":
+        from .export.doc import export_doc_html, export_doc_md
+
+        res = analyze(args.path, args.report, AnalysisOptions(vpax=args.vpax))
+        if not args.html_out and not args.md_out:
+            args.md_out = f"documentation_{Path(args.path).stem}.md"
+        if args.html_out:
+            print(f"Documentation HTML : {export_doc_html(res, args.html_out, args.path)}")
+        if args.md_out:
+            print(f"Documentation Markdown : {export_doc_md(res, args.md_out, args.path)}")
+        return 0
     if args.cmd == "analyze":
-        res = analyze(args.path, args.report, AnalysisOptions(include_rls=not args.no_rls, keep=args.keep))
+        opts = AnalysisOptions(include_rls=not args.no_rls, keep=args.keep, vpax=args.vpax)
+        if args.heavy_page:
+            opts.heavy_page_threshold = args.heavy_page
+        res = analyze(args.path, args.report, opts)
         _print_summary(res, args.all)
         if args.json_out:
             Path(args.json_out).write_text(json.dumps(res.to_dict(), indent=2, ensure_ascii=False), encoding="utf-8")

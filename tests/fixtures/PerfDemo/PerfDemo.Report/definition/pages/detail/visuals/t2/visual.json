@@ -1,0 +1,48 @@
+{
+  "name": "t2",
+  "position": {
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 80
+  },
+  "visual": {
+    "visualType": "tableEx",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Marchés"
+                    }
+                  },
+                  "Property": "Libellé"
+                }
+              },
+              "queryRef": "Marchés.Libellé",
+              "nativeQueryRef": "Libellé"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Commandes"
+                    }
+                  },
+                  "Property": "Nb commandes"
+                }
+              },
+              "queryRef": "Commandes.Nb commandes",
+              "nativeQueryRef": "Nb commandes"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

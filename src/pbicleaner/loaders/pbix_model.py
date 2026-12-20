@@ -502,6 +502,15 @@ def _sizes(db_path: str, file_sizes: dict[str, int]) -> dict[str, int]:
                 nid = g.column_id(t, c)
                 out[nid] = total
                 out[g.table_id(t)] = out.get(g.table_id(t), 0) + total
+        try:  # distinct values per column (cardinality), when the engine recorded it
+            for t, c, n in cn.execute("""SELECT t.Name, COALESCE(c.ExplicitName, c.InferredName), cs.Statistics_DistinctStates
+                                          FROM [Column] c JOIN [Table] t ON t.ID = c.TableID
+                                          JOIN ColumnStorage cs ON cs.ID = c.ColumnStorageID
+                                          WHERE t.SystemFlags != 1 AND c.Type != 3"""):
+                if n:
+                    out["#card:" + g.column_id(t, c)] = int(n)
+        except (sqlite3.Error, TypeError, ValueError):
+            pass
     except sqlite3.Error:
         return out
     finally:

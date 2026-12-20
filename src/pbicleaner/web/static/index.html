@@ -338,7 +338,12 @@ const RULES = {
   AUTO_DATE_TIME:"Date/heure automatique activée", BIDIRECTIONAL_RELATIONSHIP:"Relation bidirectionnelle",
   MANY_TO_MANY_RELATIONSHIP:"Relation plusieurs-à-plusieurs", VISIBLE_FOREIGN_KEY:"Clé étrangère visible",
   CALCULATED_COLUMN:"Colonne calculée", IMPLICIT_MEASURE:"Mesure implicite", MEASURE_WITHOUT_FORMAT:"Mesure sans format",
-  DAX_IFERROR:"IFERROR / ISERROR", DAX_UNQUALIFIED_COLUMN:"Colonne non qualifiée", DAX_QUALIFIED_MEASURE:"Mesure qualifiée", EMPTY_ROLE:"Rôle vide"
+  DAX_IFERROR:"IFERROR / ISERROR", DAX_UNQUALIFIED_COLUMN:"Colonne non qualifiée", DAX_QUALIFIED_MEASURE:"Mesure qualifiée", EMPTY_ROLE:"Rôle vide",
+  UNUSED_CUSTOM_VISUAL:"Visuel personnalisé inutilisé", CUSTOM_VISUAL_INSTANCES:"Instances de visuel personnalisé",
+  HEAVY_PAGE:"Page lourde", BOOKMARK_STALE_VISUAL:"Signet : type de visuel périmé", BOOKMARK_STALE_FIELD:"Signet : champ absent",
+  DUPLICATE_SOURCE_READ:"Table source lue plusieurs fois", HARDCODED_CONNECTION:"Connexion écrite en dur",
+  MERGE_WITH_QUERY:"Fusions avec d'autres requêtes", MERGEABLE_TYPE_STEPS:"Étapes de types fusionnables",
+  MULTIPLE_DATE_TABLES:"Plusieurs tables de dates"
 };
 const CATS = {unused:"Inutilisés", broken:"Erreurs", performance:"Performance", modeling:"Modélisation", dax:"DAX", security:"Sécurité"};
 const SEV = {error:"Erreur", warning:"Avertissement", info:"Conseil"};
@@ -347,14 +352,22 @@ const KIND_PLURAL = {table:"Tables",column:"Colonnes",measure:"Mesures",hierarch
 const USEDBY = {report:"rapport", rls:"RLS", model:"modèle"};
 
 const S = {state:null, data:null, view:"overview", f:{q:"",status:"all",kind:"",table:""}, ff:{sev:"all",cat:""},
-  sel:{delete:new Set(), hide:new Set()}, removePq:true, desktop:null, preview:null, previewKey:null, result:null, open:{}};
+  sel:{delete:new Set(), hide:new Set(), fix:new Set()}, removePq:true, desktop:null, preview:null, previewKey:null, result:null, open:{}};
 
 const $ = (s, el=document) => el.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = n => new Intl.NumberFormat("fr-FR").format(n);
 const fmtSize = b => { if(!b) return ""; const u=["o","Ko","Mo","Go"]; let i=0; while(b>=1024&&i<3){b/=1024;i++} return (i?b.toFixed(1).replace(".",","):b)+" "+u[i]; };
 
+function withOpts(body){
+  if(body && body.path && S.data && body.path===S.data.path){
+    if(S.data.vpax && body.vpax===undefined) body.vpax=S.data.vpax;
+    if(S.data.heavy_page && body.heavy_page===undefined) body.heavy_page=S.data.heavy_page;
+  }
+  return body;
+}
 async function api(route, body){
+  body = withOpts(body);
   const r = await fetch(route, {method: body===undefined ? "GET":"POST", headers:{"Content-Type":"application/json"}, body: body===undefined?undefined:JSON.stringify(body)});
   const j = await r.json();
   if(!r.ok || j.error) throw new Error(j.error || r.statusText);
@@ -377,25 +390,25 @@ async function pick(mode){
   catch(e){ toast("Sélecteur indisponible : colle le chemin dans le champ. ("+e.message+")"); }
 }
 function reportsOf(){ return S.data?.reports_extra || []; }
-async function analyze(path, reports){
+async function analyze(path, reports, extra){
   path = (path||"").trim().replace(/^"|"$/g,"");
   if(!path){ toast("Indique le chemin d'un fichier .pbip ou d'un dossier de projet."); return; }
   const isLive = /^localhost:/i.test(path) || /\.pbix$/i.test(path);
   loading(true, /\.pbix$/i.test(path) ? "Lecture du modèle du .pbix…" : isLive ? "Lecture du modèle dans Power BI Desktop…" : "Analyse du projet…");
   try{
-    const d = await api("/api/analyze",{path, reports: reports||[]});
+    const d = await api("/api/analyze",Object.assign({path, reports: reports||[]}, extra||{}));
     S.data = d; S.preview=null; S.result=null; S.previewKey=null; S.fo=null;
-    S.sel.delete = new Set(d.default_selection.delete); S.sel.hide = new Set(d.default_selection.hide);
+    S.sel.delete = new Set(d.default_selection.delete); S.sel.hide = new Set(d.default_selection.hide); S.sel.fix = new Set(d.default_selection.fix||[]);
     if(S.view==="home") S.view="overview";
     render();
   }catch(e){ toast(e.message); }
   finally{ loading(false); }
 }
-function selKey(){ return JSON.stringify([[...S.sel.delete].sort(),[...S.sel.hide].sort(),S.removePq]); }
+function selKey(){ return JSON.stringify([[...S.sel.delete].sort(),[...S.sel.hide].sort(),[...S.sel.fix].sort(),S.removePq]); }
 async function runPreview(){
   loading(true, S.data.live ? "Simulation en mémoire…" : "Simulation sur une copie temporaire…");
   try{
-    S.preview = await api("/api/preview",{path:S.data.path, reports:reportsOf(), delete:[...S.sel.delete], hide:[...S.sel.hide], remove_pq:S.removePq});
+    S.preview = await api("/api/preview",{path:S.data.path, reports:reportsOf(), delete:[...S.sel.delete], hide:[...S.sel.hide], fix:[...S.sel.fix], remove_pq:S.removePq});
     S.previewKey = selKey(); S.result=null; render();
     document.getElementById("preview-anchor")?.scrollIntoView({behavior:"smooth"});
   }catch(e){ toast(e.message); } finally{ loading(false); }
@@ -429,11 +442,11 @@ function confirmExecute(){
 async function runExecute(){
   loading(true, S.data.live ? "Envoi des modifications à Power BI Desktop et vérification…" : "Sauvegarde, optimisation et vérification…");
   try{
-    S.result = await api("/api/execute",{path:S.data.path, reports:reportsOf(), delete:[...S.sel.delete], hide:[...S.sel.hide], remove_pq:S.removePq});
+    S.result = await api("/api/execute",{path:S.data.path, reports:reportsOf(), delete:[...S.sel.delete], hide:[...S.sel.hide], fix:[...S.sel.fix], remove_pq:S.removePq});
     const res = S.result;
     if(res.validation.ok && !res.rolled_back){
       const d = await api("/api/analyze",{path:S.data.path, reports:reportsOf()});
-      S.data = d; S.sel.delete=new Set(d.default_selection.delete); S.sel.hide=new Set(d.default_selection.hide);
+      S.data = d; S.sel.delete=new Set(d.default_selection.delete); S.sel.hide=new Set(d.default_selection.hide); S.sel.fix=new Set(d.default_selection.fix||[]);
     }
     S.preview=null; S.previewKey=null; S.fo=null; S.view="optimize"; render();
     scrollTo({top:0,behavior:"smooth"});
@@ -462,16 +475,17 @@ function exportJson(){
   a.download = (S.data.summary.model||"analyse")+"_pbicleaner.json"; a.click();
 }
 async function exportFile(fmt){
-  loading(true, fmt==="xlsx" ? "Création du classeur Excel…" : "Création du rapport HTML…");
+  const doc = fmt.startsWith("doc");
+  loading(true, fmt==="xlsx" ? "Création du classeur Excel…" : doc ? "Création de la documentation…" : "Création du rapport HTML…");
   try{
-    const r = await fetch("/api/export",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path:S.data.path, reports:reportsOf(), format:fmt})});
+    const r = await fetch("/api/export",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(withOpts({path:S.data.path, reports:reportsOf(), format:fmt}))});
     if(!r.ok){ let m=r.statusText; try{ m=(await r.json()).error||m }catch(e){} throw new Error(m); }
     const blob = await r.blob();
     const cd = r.headers.get("Content-Disposition")||"";
     const m = cd.match(/filename\*=UTF-8''([^;]+)/);
     const a = document.createElement("a"); a.href=URL.createObjectURL(blob);
-    a.download = m ? decodeURIComponent(m[1]) : "audit."+(fmt==="xlsx"?"xlsx":"html"); a.click();
-    toast2(fmt==="xlsx" ? "Classeur Excel téléchargé." : "Rapport HTML téléchargé (s'ouvre dans n'importe quel navigateur).");
+    a.download = m ? decodeURIComponent(m[1]) : (doc?"documentation.":"audit.")+({xlsx:"xlsx","doc-md":"md"}[fmt]||"html"); a.click();
+    toast2(fmt==="xlsx" ? "Classeur Excel téléchargé." : doc ? "Documentation téléchargée." : "Rapport HTML téléchargé (s'ouvre dans n'importe quel navigateur).");
   }catch(e){ toast(e.message); } finally{ loading(false); }
 }
 async function pickReport(){
@@ -519,6 +533,7 @@ function renderInner(){
     ["objects","Objets",fmt(d.objects.length)],
     ["findings","Constats",fmt(d.findings.length),errs?"err":""],
     ["visuals","Visuels",fmt(d.visuals.length)],
+    ["weight","Poids du rapport",weightCount(d)],
     ["optimize","Optimisation",unused?fmt(unused):""],
     ["data","Données",d.data?.has_data&&d.data?.size?fmtSize(d.data.size):""],
     ["folders","Dossiers de mesures",""],
@@ -526,7 +541,7 @@ function renderInner(){
   ];
   const navHtml = `<nav class="navbar" aria-label="Sections">${nav.map(([v,l,c,cc])=>
     `<button class="${S.view===v?"active":""}" onclick="go('${v}')" ${S.view===v?'aria-current="page"':""} ${cc==="err"?`title="${errs} erreur(s) dans le rapport"`:""}>${l}${c?`<span class="count ${cc||""}">${c}</span>`:""}</button>`).join("")}</nav>`;
-  app.innerHTML = topbar(navHtml) + `<main>${({overview,objects:objectsView,findings:findingsView,visuals:visualsView,optimize,data:dataView,folders:foldersView,backups:backupsView})[S.view]?.() || ""}</main>
+  app.innerHTML = topbar(navHtml) + `<main>${({overview,objects:objectsView,findings:findingsView,visuals:visualsView,weight:weightView,optimize,data:dataView,folders:foldersView,backups:backupsView})[S.view]?.() || ""}</main>
     <div class="drawer-bg" id="dbg" onclick="closeDrawer()"></div><aside class="drawer" id="drawer"></aside>`;
   bindAfterRender();
 }
@@ -537,7 +552,9 @@ function topbar(navHtml){
     ${S.data?`<button class="btn" onclick="analyze(S.data.path, reportsOf())" title="Relancer l'analyse">${ic("refresh")}<span class="lbl">Réanalyser</span></button>
       <div class="menu"><button class="btn" onclick="this.parentNode.classList.toggle('open')">${ic("download")}<span class="lbl">Exporter</span>${ic("chev")}</button><div class="menu-list" onclick="this.parentNode.classList.remove('open')">
         <button onclick="exportFile('html')"><b>Rapport HTML interactif</b><span>à partager, s'ouvre dans un navigateur</span></button>
-        <button onclick="exportFile('xlsx')"><b>Classeur Excel</b><span>7 onglets : synthèse, inutilisés, objets…</span></button>
+        <button onclick="exportFile('xlsx')"><b>Classeur Excel</b><span>8 onglets : synthèse, poids du rapport, inutilisés…</span></button>
+        <button onclick="exportFile('doc-html')"><b>Documentation (HTML)</b><span>pages, tables, mesures, relations, Power Query, journal</span></button>
+        <button onclick="exportFile('doc-md')"><b>Documentation (Markdown)</b><span>la même, pour un wiki ou un dépôt Git</span></button>
         <button onclick="exportJson()"><b>JSON</b><span>données brutes complètes</span></button></div></div>
       <button class="btn primary" onclick="goHome()">Ouvrir un fichier</button>`:""}
     <button class="btn icon" title="Thème clair / sombre" aria-label="Thème clair / sombre" onclick="toggleTheme()">${ic("moon")}</button>
@@ -680,7 +697,7 @@ function overview(){
     <div class="card hot-card">
       <div class="row"><h2 style="margin:0">Potentiel d'optimisation</h2></div>
       <div class="kpi" style="margin-top:10px"><div class="value" style="font-size:54px">${fmt(unusedTotal)}<small style="color:rgba(255,255,255,.85)">objets inutilisés</small></div></div>
-      <p class="muted" style="margin:8px 0 14px;font-size:13px">${Math.round(h.unused_ratio*100)} % des mesures et colonnes ne servent à rien. Les supprimer allège le modèle, accélère l'actualisation et clarifie le rapport.</p>
+      <p class="muted" style="margin:8px 0 14px;font-size:13px">${h.weighted_by_size?`${Math.round(h.count_ratio*100)} % des mesures et colonnes et ${Math.round(h.size_ratio*100)} % de la mémoire des colonnes (${fmtSize(h.unused_size)}) ne servent à rien.`:`${Math.round(h.unused_ratio*100)} % des mesures et colonnes ne servent à rien.`} Les supprimer allège le modèle, accélère l'actualisation et clarifie le rapport.</p>
       <div class="row" style="gap:6px"><span class="badge">${s.findings.error} erreur${s.findings.error>1?"s":""}</span><span class="badge">${s.findings.warning} avertissement${s.findings.warning>1?"s":""}</span><span class="badge">${s.findings.info} conseil${s.findings.info>1?"s":""}</span></div>
       <div style="margin-top:18px" class="row"><button class="btn primary" onclick="go('optimize')">Préparer l'optimisation<span class="go">${ic("arrow")}</span></button><button class="btn" onclick="S.f.status='unused';go('objects')">Voir les inutilisés</button></div>
     </div>
@@ -748,7 +765,17 @@ function findingRow(f){
     <div>${esc(f.message)}</div>
     ${f.recommendation?`<div class="muted" style="font-size:13px;margin-top:2px">${esc(f.recommendation)}</div>`:""}
     ${f.object_id?`<div style="font-size:13px;margin-top:2px">${objLink(f.object_id)}</div>`:""}
+    ${findingDetails(f)}
   </div></div>`;
+}
+function findingDetails(f){
+  const pr = f.details?.proposal;
+  if(!pr) return "";
+  return `<details style="margin-top:6px"><summary class="link" style="font-size:13px;display:inline">Voir la proposition (aperçu, rien n'est écrit)</summary>
+    <div style="margin-top:8px;font-size:13px"><b>${esc(pr.master.name)}</b> <span class="muted">(table calculée masquée)</span>
+    <pre class="code" style="margin:6px 0 10px">${esc(pr.master.dax)}</pre>
+    ${pr.tables.map(t=>`<b>${esc(t.table)}</b>${t.dax?`<pre class="code" style="margin:6px 0 4px">${esc(t.dax)}</pre>`:'<div class="muted">aucune colonne reprise</div>'}${t.notes.map(n=>`<div class="muted" style="font-size:12.5px">· ${esc(n)}</div>`).join("")}<div style="height:8px"></div>`).join("")}
+    ${pr.notes.map(n=>`<div class="banner info" style="font-size:12.5px;margin-top:6px">${ic("info")}<div>${esc(n)}</div></div>`).join("")}</div></details>`;
 }
 function findingsView(){
   const d=S.data, ff=S.ff;
@@ -769,6 +796,65 @@ function visualsView(){
      <div class="chips">${v.uses.map(u=>`<span class="badge">${objLink(u)}</span>`).join("")||'<span class="muted">aucun champ</span>'}</div></div>`).join("")}</div>`).join("")||'<div class="empty">Aucun visuel.</div>'}`;
 }
 
+/* ---------------- poids du rapport ---------------- */
+const PAGE_CATS = [["query","Avec requête"],["shapes","Formes"],["buttons","Boutons"],["images","Images"],["textboxes","Zones de texte"],["groups","Groupes"],["other","Autres"]];
+function weightCount(d){
+  const w=d.weight; if(!w) return "";
+  const n = w.custom_visuals.reduce((a,c)=>a+c.instances,0);
+  return n ? fmt(n) : "";
+}
+function kb(k){ return k>=1024 ? (k/1024).toFixed(1).replace(".",",")+" Mo" : fmt(k)+" Ko"; }
+async function pickVpax(){
+  try{ const r = await api("/api/pick",{mode:"file"}); if(r.path){ if(!/\.vpax$/i.test(r.path)) return toast("Choisis un fichier .vpax (export DAX Studio, Bravo ou Tabular Editor)."); analyze(S.data.path, reportsOf(), {vpax:r.path}); } }
+  catch(e){ toast(e.message); }
+}
+function setHeavy(v){ const n=parseInt(v,10); if(!n||n<1) return toast("Indique un nombre d'objets supérieur à 0."); analyze(S.data.path, reportsOf(), {heavy_page:n}); }
+function weightView(){
+  const d=S.data, w=d.weight, mem=d.memory||{};
+  const inst = w.custom_visuals.reduce((a,c)=>a+c.instances,0);
+  const unusedCv = w.custom_visuals.filter(c=>c.declared&&!c.instances);
+  const heavy = w.pages.filter(p=>p.heavy);
+  const maxTotal = Math.max(1,...w.pages.map(p=>p.total));
+  const cvRows = w.custom_visuals.map(c=>`<tr>
+      <td><span class="name">${esc(c.friendly)}</span><div class="mono muted" style="font-size:11px">${esc(c.name)}</div></td>
+      <td>${c.instances?fmt(c.instances):'<span class="badge warn">inutilisé</span>'}${c.declared?"":' <span class="badge" title="Visuel utilisé mais absent de la liste des visuels déclarés">non déclaré</span>'}</td>
+      <td style="white-space:nowrap">${c.instances?kb(c.estimated_kb):"—"}</td>
+      <td class="muted" style="font-size:13px">${Object.entries(c.pages).map(([p,n])=>`${esc(p)} (${n})`).join(", ")||"—"}</td>
+      <td style="font-size:13px">${c.instances?esc(c.replacement||"Vérifier si un visuel natif peut le remplacer."):(c.source==="public"?"À retirer de la liste (onglet Optimisation)":"Visuel importé : le supprimer dans Power BI Desktop")}</td></tr>`).join("");
+  const pageRows = w.pages.map(p=>`<tr>
+      <td><span class="name">${esc(p.page)}</span>${p.hidden?' <span class="badge">masquée</span>':""}${p.heavy?' <span class="badge hot">lourde</span>':""}${d.summary.reports.length>1?`<div class="muted" style="font-size:11.5px">${esc(p.report)}</div>`:""}</td>
+      <td style="min-width:140px"><div class="row" style="gap:8px;flex-wrap:nowrap"><b style="font-variant-numeric:tabular-nums">${p.total}</b><div class="bar" style="flex:1;margin:0"><span style="width:${p.total/maxTotal*100}%;${p.heavy?"":"background:var(--soft)"}"></span></div></div></td>
+      ${PAGE_CATS.map(([k])=>`<td class="muted" style="font-variant-numeric:tabular-nums">${p.counts[k]||""}</td>`).join("")}
+      <td style="white-space:nowrap">${p.custom_instances?`${p.custom_instances} · ${kb(p.estimated_kb)}`:""}</td></tr>`).join("");
+  const memRows = (mem.columns||[]).map(c=>`<tr class="click" onclick='openObj(${JSON.stringify(c.id)})'>
+      <td><span class="dot ${c.used?"ok":"warn"}"></span></td><td><span class="name">${esc(c.name)}</span>${c.calculated?' <span class="badge pri">calculée</span>':""}</td><td class="muted">${esc(c.table)}</td>
+      <td style="white-space:nowrap">${fmtSize(c.size)}</td><td style="min-width:120px"><div class="bar" style="margin:0"><span style="width:${Math.min(100,c.share*100*3)}%"></span></div><span class="muted" style="font-size:11.5px">${(c.share*100).toFixed(1).replace(".",",")} %</span></td>
+      <td class="muted" style="font-variant-numeric:tabular-nums">${c.cardinality!=null?fmt(c.cardinality):"—"}</td>
+      <td>${c.used?'<span class="badge ok">utilisée</span>':'<span class="badge warn">inutilisée</span>'}</td></tr>`).join("");
+  return `<h1>Poids du rapport</h1><p class="sub">Ce que le navigateur télécharge et affiche à l'ouverture des pages. Chaque visuel personnalisé affiché recharge ses propres scripts (environ ${w.kb_per_instance} Ko par instance) dans un cadre isolé, sans profiter du cache : c'est souvent la première cause de lenteur en VPN.</p>
+  <div class="grid g4" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">
+    <div class="card kpi"><div class="label">Instances de visuels personnalisés</div><div class="value">${fmt(inst)}<small>${w.custom_visuals.filter(c=>c.instances).length} type(s)</small></div></div>
+    <div class="card kpi"><div class="label">Scripts téléchargés (estimation)</div><div class="value">${kb(w.estimated_kb)}</div></div>
+    <div class="card kpi"><div class="label">Pages lourdes</div><div class="value">${fmt(heavy.length)}<small>sur ${fmt(w.pages.length)} · seuil ${w.threshold}</small></div></div>
+    <div class="card kpi"><div class="label">Visuels déclarés inutilisés</div><div class="value">${fmt(unusedCv.length)}</div></div>
+  </div>
+  <div class="section-h"><h2>Visuels personnalisés</h2></div>
+  ${w.custom_visuals.length?`<div class="card tbl"><table><thead><tr><th>Visuel</th><th>Instances</th><th>Poids estimé</th><th>Pages</th><th>Recommandation</th></tr></thead><tbody>${cvRows}</tbody></table></div>`
+    :'<div class="card empty">Aucun visuel personnalisé : rien à télécharger en plus des visuels natifs.</div>'}
+  <div class="section-h"><h2>Objets par page</h2><span class="spacer"></span>
+    <label class="row" style="gap:8px;font-size:13px" title="Une page est « lourde » au-delà de ce nombre d'objets">Seuil page lourde
+      <input class="input" type="number" min="1" style="width:80px" value="${w.threshold}" onkeydown="if(event.key==='Enter')setHeavy(this.value)" onchange="setHeavy(this.value)"></label></div>
+  ${w.pages.length?`<div class="card tbl"><table><thead><tr><th>Page</th><th>Objets</th>${PAGE_CATS.map(([,l])=>`<th>${l}</th>`).join("")}<th>Visuels perso.</th></tr></thead><tbody>${pageRows}</tbody></table></div>`
+    :'<div class="card empty">Aucun rapport chargé.</div>'}
+  ${heavy.length?`<p class="muted" style="font-size:13px">Pour alléger une page : fusionner les cartes en une matrice, remplacer les formes décoratives par une image d'arrière-plan, passer les détails en infobulle ou en page d'extraction. Le détail est dans l'onglet Constats.</p>`:""}
+  <div class="section-h"><h2>Mémoire du modèle</h2><span class="spacer"></span>
+    ${d.vpax?`<span class="badge info" title="${esc(d.vpax)}">tailles : ${esc(d.vpax.split(/[\\/]/).pop())}</span>`:""}
+    <button class="btn" onclick="pickVpax()" ${S.state?.dialogs===false?"disabled":""}>${ic("file")}${d.vpax?"Changer de .vpax":"Ajouter un .vpax"}</button></div>
+  ${mem.available?`<div class="card tbl"><div class="card-h"><h2 style="margin:0">Les 20 colonnes les plus lourdes</h2><span class="spacer"></span><span class="muted" style="font-size:13px">${fmtSize(mem.total)} au total · ${fmtSize(mem.unused)} dans des colonnes inutilisées</span></div>
+      <table><thead><tr><th></th><th>Colonne</th><th>Table</th><th>Taille</th><th>Part du modèle</th><th>Cardinalité</th><th></th></tr></thead><tbody>${memRows}</tbody></table></div>`
+    :`<div class="card empty">Tailles inconnues pour ce fichier. Exporte un .vpax du même modèle (DAX Studio › Advanced › Export Metrics, ou Bravo) et ajoute-le ici : le score et la liste des inutilisés seront pondérés par la mémoire réelle.</div>`}`;
+}
+
 /* ---------------- optimisation ---------------- */
 function candidates(){
   const d=S.data, groups={};
@@ -777,6 +863,7 @@ function candidates(){
    .filter(o=>!(o.kind==="table" && (o.name.startsWith("LocalDateTable_")||o.name.startsWith("DateTableTemplate_")))).forEach(o=>{
     (groups[o.kind]=groups[o.kind]||[]).push(o);
   });
+  if(d.summary.sizes) Object.values(groups).forEach(g=>g.sort((a,b)=>(b.size||0)-(a.size||0)));  // heaviest first
   return groups;
 }
 function toggleSel(set, id, on){ on?S.sel[set].add(id):S.sel[set].delete(id); render(); }
@@ -788,7 +875,7 @@ function optimize(){
   const groups=candidates();
   const hideIds = d.default_selection.hide;
   const fresh = S.preview && S.previewKey===selKey();
-  const nsel = S.sel.delete.size + S.sel.hide.size;
+  const nsel = S.sel.delete.size + S.sel.hide.size + S.sel.fix.size;
   const res = S.result;
   return `<h1>Optimisation</h1><p class="sub">Choisis ce qu'il faut supprimer ou masquer, lance un aperçu sans écriture, puis applique. Une sauvegarde est faite automatiquement.</p>
   ${res?resultPanel(res):""}
@@ -796,12 +883,14 @@ function optimize(){
    <div>
     ${KIND_ORDER.filter(k=>groups[k]).map(k=>groupBox("delete",k,KIND_PLURAL[k]+" à supprimer",groups[k])).join("")}
     ${hideIds.length?groupBox("hide","hide","Clés étrangères à masquer",hideIds.map(id=>d.objects.find(o=>o.id===id)).filter(Boolean)):""}
-    ${!Object.keys(groups).length&&!hideIds.length?'<div class="card empty">Rien à optimiser : aucun objet inutilisé.</div>':""}
+    ${cvItems().length?groupBox("delete","customvisual","Visuels personnalisés inutilisés à retirer",cvItems(),true):""}
+    ${fixItems().length?groupBox("fix","fix","Corrections automatiques",fixItems(),true):""}
+    ${!Object.keys(groups).length&&!hideIds.length&&!cvItems().length&&!fixItems().length?'<div class="card empty">Rien à optimiser : aucun objet inutilisé.</div>':""}
    </div>
    <div style="position:sticky;top:calc(var(--head-h) + 14px)">
     <div class="card">
       <h2>Plan</h2>
-      <div class="row mb"><span class="badge hot">${S.sel.delete.size} à supprimer</span><span class="badge info">${S.sel.hide.size} à masquer</span></div>
+      <div class="row mb"><span class="badge hot">${S.sel.delete.size} à supprimer</span><span class="badge info">${S.sel.hide.size} à masquer</span>${S.sel.fix.size?`<span class="badge pri">${S.sel.fix.size} correction(s)</span>`:""}</div>
       <label class="row mb" style="gap:8px;cursor:pointer"><input type="checkbox" ${S.removePq?"checked":""} onchange="S.removePq=this.checked;render()"> Retirer aussi les colonnes supprimées dans Power Query <span class="muted" style="font-size:12px">(gain mémoire réel)</span></label>
       <div class="row">
         <button class="btn" onclick="runPreview()" ${nsel?"":"disabled"}>${ic("eye")}Aperçu sans écriture</button>
@@ -848,6 +937,13 @@ function optimizeLive(){
    </div>
   </div>`;
 }
+function cvItems(){
+  return (S.data.weight?.custom_visuals||[]).filter(c=>c.declared&&!c.instances&&c.source==="public")
+    .map(c=>({id:c.id, label:`${c.friendly} (${c.report})`, detail:c.name, noLink:true}));
+}
+function fixItems(){
+  return (S.data.fixes||[]).map(f=>({id:f.key, label:f.label, detail:f.message, optional:f.optional, noLink:!S.data.objects.some(o=>o.id===f.object_id), objId:f.object_id}));
+}
 function groupBox(set, key, title, items){
   const ids=items.map(o=>o.id), nOn=ids.filter(id=>S.sel[set].has(id)).length;
   const open = S.open[key]!==false;
@@ -855,8 +951,9 @@ function groupBox(set, key, title, items){
      <input type="checkbox" ${nOn===ids.length?"checked":""} onclick="event.stopPropagation()" onchange='toggleGroup("${set}",${JSON.stringify(ids)},this.checked)'>
      <span class="t">${esc(title)}</span><span class="badge">${nOn}/${ids.length}</span><span class="spacer"></span><span class="muted" style="display:inline-flex;transform:rotate(${open?0:-90}deg);transition:transform .15s">${ic("chev")}</span></div>
      ${open?`<div class="items">${items.map(o=>`<label class="item"><input type="checkbox" ${S.sel[set].has(o.id)?"checked":""} onchange='toggleSel("${set}",${JSON.stringify(o.id)},this.checked)'>
-       <span style="flex:1;min-width:0"><span class="name">${esc(o.label)}</span> ${o.calculated?'<span class="badge pri">calculé</span>':""} ${o.hidden?'<span class="badge">masqué</span>':""}</span>
-       <span class="link" style="font-size:12px" onclick='event.preventDefault();openObj(${JSON.stringify(o.id)})'>détails</span></label>`).join("")}</div>`:""}
+       <span style="flex:1;min-width:0"><span class="name">${esc(o.label)}</span> ${o.calculated?'<span class="badge pri">calculé</span>':""} ${o.hidden?'<span class="badge">masqué</span>':""} ${o.optional?'<span class="badge">option</span>':""} ${o.size?`<span class="muted" style="font-size:12px">${fmtSize(o.size)}</span>`:""}
+         ${o.detail?`<div class="muted" style="font-size:12.5px;margin-top:2px">${esc(o.detail)}</div>`:""}</span>
+       ${o.noLink?"":`<span class="link" style="font-size:12px" onclick='event.preventDefault();openObj(${JSON.stringify(o.objId||o.id)})'>détails</span>`}</label>`).join("")}</div>`:""}
    </div>`;
 }
 function cmp(label, b, a){ return `<div><div class="muted" style="font-size:12px;font-weight:600">${label}</div><div class="compare"><div class="big">${b}</div><div class="arrow">→</div><div class="big" style="color:var(--ok)">${a}</div></div></div>`; }
@@ -875,8 +972,8 @@ function actionList(p){
   const acts=p.plan.actions;
   return `<details ${acts.length<=15?"open":""}><summary style="cursor:pointer;font-weight:700;margin:10px 0">${acts.length} action(s)</summary>
     <div style="max-height:260px;overflow:auto">${acts.map(a=>`<div class="row" style="gap:8px;padding:4px 0;font-size:13px;flex-wrap:nowrap">
-      <span class="badge ${a.action==="delete"?"err":"info"}">${a.action==="delete"?"supprimer":"masquer"}</span>
-      <span style="flex:1;min-width:0">${esc(a.label)} <span class="muted">(${esc(S.data.kinds[a.kind]||a.kind)})</span></span>
+      <span class="badge ${a.action==="delete"?"err":a.action==="fix"?"pri":"info"}">${a.action==="delete"?(a.kind==="customvisual"?"retirer":"supprimer"):a.action==="fix"?"corriger":"masquer"}</span>
+      <span style="flex:1;min-width:0">${esc(a.label)}${a.action==="fix"||a.kind==="customvisual"?"":` <span class="muted">(${esc(S.data.kinds[a.kind]||a.kind)})</span>`}</span>
       ${a.reason==="cascade"?`<span class="badge warn" title="Dépend de ${esc(lbl(a.cascade_from))}">en cascade</span>`:""}</div>`).join("")}</div></details>
     ${p.plan.blocked.length?`<details open><summary style="cursor:pointer;font-weight:700;margin:10px 0;color:var(--warn)">${p.plan.blocked.length} objet(s) bloqué(s)</summary>${p.plan.blocked.map(b=>`<div style="font-size:13px;padding:3px 0">${esc(b.label)} — <span class="muted">${esc(b.reason)}</span></div>`).join("")}</details>`:""}
     ${(p.log?.warnings||[]).map(w=>`<div class="banner warn" style="margin-top:8px;font-size:13px">${ic("alert")}<div>${esc(w)}</div></div>`).join("")}

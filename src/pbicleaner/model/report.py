@@ -58,6 +58,7 @@ class Visual:
     is_group: bool = False
     parent_group: Optional[str] = None
     source_file: Optional[str] = None
+    has_query: bool = False  # the visual sends a query to the model (fields bound)
 
 
 @dataclass
@@ -81,6 +82,16 @@ class Bookmark:
     target_visuals: list[str] = field(default_factory=list)
     group: Optional[str] = None
     source_file: Optional[str] = None
+    # visual states recorded by the bookmark: [{page, visual, visual_type, order_by}]
+    visual_states: list[dict] = field(default_factory=list)
+
+
+@dataclass
+class CustomVisualDecl:
+    """Custom visual declared by the report (``publicCustomVisuals`` or a private package)."""
+
+    name: str  # visual type id, e.g. AdvanceCardE03760C5AB684758B56AA29F9E6C257B
+    source: str = "public"  # public (AppSource, publicCustomVisuals) | private (resourcePackages)
 
 
 @dataclass
@@ -111,6 +122,7 @@ class Report:
     dataset: Optional[DatasetReference] = None
     root_path: Optional[str] = None
     warnings: list[str] = field(default_factory=list)
+    custom_visuals: list[CustomVisualDecl] = field(default_factory=list)
 
     @property
     def is_thin(self) -> bool:

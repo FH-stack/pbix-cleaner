@@ -1,0 +1,13 @@
+table 'Calendrier 2017'
+
+	column Date
+		dataType: dateTime
+		sourceColumn: [Date]
+
+	column Année
+		dataType: int64
+		sourceColumn: [Année]
+
+	partition 'Calendrier 2017' = calculated
+		mode: import
+		source = ADDCOLUMNS(CALENDAR(DATE(2017, 1, 1), DATE(2026, 12, 31)), "Année", YEAR([Date]))

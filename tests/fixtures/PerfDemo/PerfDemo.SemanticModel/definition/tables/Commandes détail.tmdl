@@ -1,0 +1,21 @@
+table 'Commandes détail'
+
+	column Id
+		dataType: int64
+		sourceColumn: Id
+
+	column Ligne
+		dataType: int64
+		sourceColumn: Ligne
+
+	partition 'Commandes détail' = m
+		mode: import
+		source =
+				let
+					Source = Odbc.DataSource(DSN, [HierarchicalNavigation=true]),
+					Lignes = Source{[Schema="dbo",Item="demap_commandes"]}[Data],
+					AvecCommande = Table.NestedJoin(Lignes, {"Id"}, Commandes, {"Id"}, "C", JoinKind.Inner),
+					AvecMarché = Table.NestedJoin(AvecCommande, {"Marché"}, Marchés, {"Code"}, "M", JoinKind.LeftOuter),
+					Fin = Table.SelectColumns(AvecMarché, {"Id", "Ligne"})
+				in
+					Fin

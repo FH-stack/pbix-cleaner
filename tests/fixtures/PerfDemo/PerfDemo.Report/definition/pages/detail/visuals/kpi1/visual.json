@@ -1,0 +1,34 @@
+{
+  "name": "kpi1",
+  "position": {
+    "x": 0,
+    "y": 0,
+    "width": 100,
+    "height": 80
+  },
+  "visual": {
+    "visualType": "card",
+    "query": {
+      "queryState": {
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Commandes"
+                    }
+                  },
+                  "Property": "Montant total"
+                }
+              },
+              "queryRef": "Commandes.Montant total",
+              "nativeQueryRef": "Montant total"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

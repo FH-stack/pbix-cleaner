@@ -62,7 +62,12 @@ def export_xlsx(result: AnalysisResult, out: str | Path, path: str = "") -> Path
     style = X.OK if h["score"] >= 75 else X.WARN if h["score"] >= 50 else X.ERR
     sh.add(["Score de santé", h["score"], f"note {h['grade']}"], style)
     pen = h["penalties"]
-    sh.add(["  pénalité objets inutilisés", -pen["unused"], f"{round(h['unused_ratio'] * 100, 1)} % des mesures et colonnes"])
+    if h.get("weighted_by_size"):
+        sh.add(["  pénalité objets inutilisés", -pen["unused"],
+                f"{round(h['count_ratio'] * 100, 1)} % des mesures et colonnes, {round(h['size_ratio'] * 100, 1)} % "
+                f"de la mémoire des colonnes ({_fmt_size(h['unused_size'])} sur {_fmt_size(h['total_size'])}) : moyenne des deux"])
+    else:
+        sh.add(["  pénalité objets inutilisés", -pen["unused"], f"{round(h['unused_ratio'] * 100, 1)} % des mesures et colonnes"])
     sh.add(["  pénalité erreurs", -pen["errors"], f"{s['findings']['error']} erreur(s) × 6 (max 30)"])
     sh.add(["  pénalité avertissements", -pen["warnings"], "2 par avertissement hors inutilisés (max 20)"])
     sh.add(["  pénalité infos", -pen["infos"], "0,25 par info (max 10)"])
@@ -86,14 +91,17 @@ def export_xlsx(result: AnalysisResult, out: str | Path, path: str = "") -> Path
         for w in s["warnings"]:
             sh.add([w], X.WARN)
 
+    _weight_sheet(wb, p)
+
     # -- Inutilisés ------------------------------------------------------------
     sel = p["default_selection"]
     action = {i: "Supprimer" for i in sel["delete"]} | {i: "Masquer" for i in sel["hide"]}
     sh = wb.sheet("Inutilisés")
     sh.header(["Type", "Table", "Nom", "Action proposée", "Masqué", "Calculé", "Taille", "Constats"])
-    for o in p["objects"]:
-        if o["used"]:
-            continue
+    unused_objs = [o for o in p["objects"] if not o["used"]]
+    if s.get("sizes"):  # heaviest first: that is where the memory is
+        unused_objs.sort(key=lambda o: -(o.get("size") or 0))
+    for o in unused_objs:
         sh.add([o["kind_label"], o["table"] or "", o["name"], action.get(o["id"], "À revoir"),
                 o["hidden"], o["calculated"], _fmt_size(o.get("size")), ", ".join(o["findings"])],
                X.WARN)
@@ -159,6 +167,49 @@ def export_xlsx(result: AnalysisResult, out: str | Path, path: str = "") -> Path
     return out
 
 
+def _weight_sheet(wb, p: dict) -> None:
+    """« Poids du rapport » : visuels personnalisés, objets par page, colonnes les plus lourdes."""
+    w = p["weight"]
+    sh = wb.sheet("Poids du rapport")
+    sh.widths = [30, 24, 12, 12, 14, 70]
+    sh.add(["Poids du rapport"], X.TITLE)
+    sh.add([f"Estimation : {w['kb_per_instance']} Ko de scripts par instance de visuel personnalisé affichée "
+            "(customVisualsHost.js + visualSandbox.minimal.externals.js, rechargés dans un cadre isolé)."])
+    sh.add([])
+    sh.add(["Visuels personnalisés"], X.BOLD)
+    sh.add(["Visuel", "Rapport", "Déclaré", "Instances", "Poids estimé", "Pages / remplacement natif"], X.HEADER)
+    for c in w["custom_visuals"]:
+        pages = ", ".join(f"{k} ({v})" for k, v in c["pages"].items())
+        sh.add([f"{c['friendly']} ({c['name']})", c["report"],
+                "oui" if c["declared"] else "non", c["instances"], _fmt_size(c["estimated_kb"] * 1024),
+                (pages or "inutilisé : à retirer") + (f" — {c['replacement']}" if c["replacement"] else "")],
+               X.WARN if not c["instances"] or c["instances"] >= 3 else X.NORMAL)
+    if not w["custom_visuals"]:
+        sh.add(["Aucun visuel personnalisé."])
+    sh.add([])
+    sh.add([f"Objets par page (seuil « page lourde » : {w['threshold']})"], X.BOLD)
+    cats = ["query", "shapes", "buttons", "images", "textboxes", "groups", "other"]
+    head = ["Page", "Rapport", "Total", "Avec requête", "Formes", "Boutons", "Images", "Zones de texte", "Groupes",
+            "Autres", "Visuels perso.", "Poids estimé"]
+    sh.add(head, X.HEADER)
+    for pg in w["pages"]:
+        sh.add([pg["page"] + (" (masquée)" if pg["hidden"] else ""), pg["report"], pg["total"]]
+               + [pg["counts"].get(k, 0) for k in cats]
+               + [pg["custom_instances"], _fmt_size(pg["estimated_kb"] * 1024)],
+               X.WARN if pg["heavy"] else X.NORMAL)
+    mem = p.get("memory") or {}
+    sh.add([])
+    sh.add(["Colonnes les plus lourdes (top 20)"], X.BOLD)
+    if not mem.get("available"):
+        sh.add(["Tailles inconnues : analyser un .pbix, un .vpax, ou ajouter un .vpax à côté du .pbip."])
+    else:
+        sh.add(["Colonne", "Table", "Taille", "% du modèle", "Cardinalité", "Utilisée"], X.HEADER)
+        for c in mem["columns"]:
+            sh.add([c["name"], c["table"], _fmt_size(c["size"]), round(c["share"] * 100, 1),
+                    c["cardinality"] if c["cardinality"] is not None else "", c["used"]],
+                   X.NORMAL if c["used"] else X.WARN)
+
+
 # ---------------------------------------------------------------------------
 def export_html(result: AnalysisResult, out: str | Path, path: str = "") -> Path:
     p = _payload(result, path or result.project.source)
@@ -179,7 +230,7 @@ def _esc(t: str) -> str:
     return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def default_name(result: AnalysisResult, ext: str) -> str:
+def default_name(result: AnalysisResult, ext: str, doc: bool = False) -> str:
     name = result.project.model.name if result.project.model else Path(result.project.source).stem
     safe = "".join(c if c.isalnum() or c in "-_ " else "_" for c in name).strip() or "audit"
-    return f"audit_{safe}_{datetime.now():%Y%m%d_%H%M}.{ext}"
+    return f"{'documentation' if doc else 'audit'}_{safe}_{datetime.now():%Y%m%d_%H%M}.{ext}"

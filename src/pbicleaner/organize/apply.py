@@ -226,6 +226,12 @@ def run(path: str | Path, folders: Optional[dict] = None, options: Optional[Fold
     if not validation["ok"]:
         restore_backup(backup, backup.parent.parent)
         out["rolled_back"] = True
+    else:
+        from ..cleanup.journal import append_entry
+
+        changes = (log or {}).get("changes") if isinstance(log, dict) else getattr(log, "changes", None)
+        append_entry(backup.parent.parent, "dossiers de mesures", str(path),
+                     list(changes or [f"{len(mapping)} mesure(s) rangée(s) dans des dossiers"]), str(backup))
     return out
 
 

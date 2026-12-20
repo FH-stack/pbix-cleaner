@@ -1,0 +1,7 @@
+expression DSN = "dsn=GAFI_PROD" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 00000000-0000-4000-8000-0000000000d1
+	queryGroup: Paramètres
+
+expression Serveur = "srv-sql01" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 00000000-0000-4000-8000-0000000000d2
+	queryGroup: Paramètres

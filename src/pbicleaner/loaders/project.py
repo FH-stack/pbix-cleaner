@@ -36,9 +36,11 @@ class Project:
     warnings: list[str] = field(default_factory=list)
     live: Optional[dict] = None  # {port, pbix, exe_dir, bim} when read from Power BI Desktop
     pbix_bim: Optional[dict] = None  # TMSL rebuilt from the .pbix file (offline read)
+    vpax: Optional[str] = None  # .vpax whose sizes were attached to the model
 
 
 LIVE_PREFIXES = ("localhost:", "pbidesktop:")
+CARD_PREFIX = "#card:"  # cardinalities travel in the sizes dict of the .pbix reader
 
 
 def is_live_path(path) -> bool:
@@ -186,7 +188,8 @@ def _load_pbix_offline(path: Path, proj: Project) -> None:
         return
     proj.model = load_bim_dict(bim, source_format="pbix")
     proj.model.name = path.stem
-    proj.model.sizes = sizes
+    proj.model.sizes = {k: v for k, v in sizes.items() if not k.startswith(CARD_PREFIX)}
+    proj.model.cardinality = {k[len(CARD_PREFIX):]: v for k, v in sizes.items() if k.startswith(CARD_PREFIX)}
     proj.pbix_bim = bim
 
 
