@@ -808,6 +808,7 @@ async function pickVpax(){
   try{ const r = await api("/api/pick",{mode:"file"}); if(r.path){ if(!/\.vpax$/i.test(r.path)) return toast("Choisis un fichier .vpax (export DAX Studio, Bravo ou Tabular Editor)."); analyze(S.data.path, reportsOf(), {vpax:r.path}); } }
   catch(e){ toast(e.message); }
 }
+function useVpax(v){ v=(v||"").trim().replace(/^"|"$/g,""); if(!/\.vpax$/i.test(v)) return toast("Indique le chemin d'un fichier .vpax."); analyze(S.data.path, reportsOf(), {vpax:v}); }
 function setHeavy(v){ const n=parseInt(v,10); if(!n||n<1) return toast("Indique un nombre d'objets supérieur à 0."); analyze(S.data.path, reportsOf(), {heavy_page:n}); }
 function weightView(){
   const d=S.data, w=d.weight, mem=d.memory||{};
@@ -849,7 +850,8 @@ function weightView(){
   ${heavy.length?`<p class="muted" style="font-size:13px">Pour alléger une page : fusionner les cartes en une matrice, remplacer les formes décoratives par une image d'arrière-plan, passer les détails en infobulle ou en page d'extraction. Le détail est dans l'onglet Constats.</p>`:""}
   <div class="section-h"><h2>Mémoire du modèle</h2><span class="spacer"></span>
     ${d.vpax?`<span class="badge info" title="${esc(d.vpax)}">tailles : ${esc(d.vpax.split(/[\\/]/).pop())}</span>`:""}
-    <button class="btn" onclick="pickVpax()" ${S.state?.dialogs===false?"disabled":""}>${ic("file")}${d.vpax?"Changer de .vpax":"Ajouter un .vpax"}</button></div>
+    <input class="input" id="vpax-input" style="width:260px" placeholder="Chemin d'un .vpax du même modèle" onkeydown="if(event.key==='Enter')useVpax(this.value)">
+    <button class="btn" onclick="S.state?.dialogs===false?useVpax($('#vpax-input').value):pickVpax()">${ic("file")}${d.vpax?"Changer de .vpax":"Ajouter un .vpax"}</button></div>
   ${mem.available?`<div class="card tbl"><div class="card-h"><h2 style="margin:0">Les 20 colonnes les plus lourdes</h2><span class="spacer"></span><span class="muted" style="font-size:13px">${fmtSize(mem.total)} au total · ${fmtSize(mem.unused)} dans des colonnes inutilisées</span></div>
       <table><thead><tr><th></th><th>Colonne</th><th>Table</th><th>Taille</th><th>Part du modèle</th><th>Cardinalité</th><th></th></tr></thead><tbody>${memRows}</tbody></table></div>`
     :`<div class="card empty">Tailles inconnues pour ce fichier. Exporte un .vpax du même modèle (DAX Studio › Advanced › Export Metrics, ou Bravo) et ajoute-le ici : le score et la liste des inutilisés seront pondérés par la mémoire réelle.</div>`}`;

@@ -72,7 +72,7 @@ def test_execute_edits_files_and_restore(project):
     after = analyze(pbip)
     assert after.unused() == [] and not after.project.model.warnings
     # a second run on the cleaned project is a no-op
-    assert default_selection(after) == {"delete": [], "hide": []}
+    assert default_selection(after) == {"delete": [], "hide": [], "fix": []}
 
     restore_backup(__import__("pathlib").Path(out["backup"]), project)
     assert _snapshot(project) == before

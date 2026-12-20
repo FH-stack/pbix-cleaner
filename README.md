@@ -2,7 +2,7 @@
 
 Outil local d'audit (puis d'export et de nettoyage) de projets Power BI, inspiré de Measure Killer. La priorité va aux projets **PBIP / TMDL**.
 
-> Statut : **v0.3** = analyse des dépendances, **application visuelle**, **optimisation sécurisée** (sauvegarde, aperçu sans écriture, vérification et restauration automatique), **.pbix ouverts dans Power BI Desktop** et **exports HTML / Excel** (voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+> Statut : **v0.4** = analyse des dépendances, **application visuelle**, **optimisation sécurisée** (sauvegarde, aperçu sans écriture, vérification et restauration automatique), **.pbix ouverts dans Power BI Desktop**, **exports HTML / Excel**, **poids du rapport**, **signets**, **audit Power Query**, **tables de dates**, **poids mémoire** et **documentation technique** (voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
 
 ## Application visuelle (recommandé)
 
@@ -47,12 +47,47 @@ python -m pbicleaner clear-data Ventes.pbip              # copie gardée dans _p
 python -m pbicleaner clear-data Ventes.pbip --no-backup  # suppression définitive
 ```
 
+## Poids du rapport (v0.4)
+
+Onglet **Poids du rapport** : ce que le navigateur télécharge et affiche à l'ouverture des pages, la cause la plus fréquente d'un rapport lent en VPN.
+
+- **Visuels personnalisés** : liste déclarée (`publicCustomVisuals`, visuels importés) et instances réellement affichées par page. Chaque instance recharge ses propres scripts dans un cadre isolé, sans cache (environ 450 Ko : `customVisualsHost.js` + `visualSandbox.minimal.externals.js`, mesuré sur Power BI Report Server). Constats `CUSTOM_VISUAL_INSTANCES` (poids estimé, remplacement natif : Advance Card → carte native + mesure texte « libellé : valeur », Chiclet Slicer → segment natif en vignettes) et `UNUSED_CUSTOM_VISUAL` (visuel déclaré mais jamais utilisé, retiré de la liste par l'optimisation).
+- **Objets par page** (`HEAVY_PAGE`) : visuels avec requête, formes, boutons, images, zones de texte, groupes. Seuil réglable dans l'onglet ou `--heavy-page 30` (25 par défaut).
+- **Mémoire du modèle** : les 20 colonnes les plus lourdes avec leur cardinalité, quand les tailles sont connues.
+
+## Signets, Power Query et tables de dates (v0.4)
+
+| Constat | Ce qui est détecté | Action |
+|---|---|---|
+| `BOOKMARK_STALE_VISUAL` | un signet a enregistré un autre type de visuel que celui de la page (ex. Advance Card remplacée par une carte native) | correction automatique : `visualType` mis à jour, `orderBy` retiré |
+| `BOOKMARK_STALE_FIELD` | un signet référence une table ou un champ absent du modèle | à revoir (réenregistrer le signet) |
+| `DUPLICATE_SOURCE_READ` | la même table source (`Schema/Item` ou `Name/Kind="Table"`) lue par plusieurs requêtes chargées | à revoir : table de clés distinctes ou dimension partagée |
+| `HARDCODED_CONNECTION` | `Odbc.DataSource("dsn=…")`, `Sql.Database("serveur", …)` écrit en dur alors qu'un paramètre a la même valeur | correction automatique : remplacé par le paramètre, avec un commentaire daté dans le code M |
+| `MERGE_WITH_QUERY` | nombre de `Table.NestedJoin` vers d'autres requêtes chargées | à revoir : candidat au SQL natif si les diagnostics de requête le confirment |
+| `MERGEABLE_TYPE_STEPS` | deux étapes `Table.TransformColumnTypes` consécutives sans colonne commune | correction proposée (non cochée par défaut) : une seule étape |
+| `MULTIPLE_DATE_TABLES` | plusieurs tables de dates (marquées, `CALENDAR`, `CALENDARAUTO`, `List.Dates`) et leurs plages | aperçu seulement : calendrier maître masqué + `SELECTCOLUMNS(FILTER(maître, plage d'origine), …)` en gardant noms et relations |
+
+Les corrections passent par l'onglet **Optimisation** (groupe « Corrections automatiques »), avec la même sauvegarde, le même aperçu sans écriture, la même vérification et la même restauration automatique que le nettoyage. Elles demandent un projet `.pbip` (modèle TMDL) ; le rapport peut être en PBIR ou en `report.json` legacy.
+
+## Poids mémoire dans le score (v0.4)
+
+Quand les tailles sont disponibles (.pbix, .vpax, ou un **.vpax chargé à côté d'un .pbip**), la pénalité « objets inutilisés » du score est la moyenne de la part des mesures et colonnes inutilisées et de la part de la mémoire qu'occupent les colonnes inutilisées. Les listes d'inutilisés (Optimisation, Excel) sont triées de la plus lourde à la plus légère.
+
+```bash
+python -m pbicleaner analyze Ventes.pbip --vpax Ventes.vpax
+```
+
+Dans l'application : onglet **Poids du rapport** › **Ajouter un .vpax** (export DAX Studio › Advanced › Export Metrics, ou Bravo).
+
 ## Exports
 
-Depuis l'application : menu **Exporter** → rapport **HTML interactif** (fichier autonome à partager, imprimable en PDF), classeur **Excel** (Synthèse, Inutilisés, Objets, Mesures, Constats, Visuels, Dépendances) ou JSON.
+Depuis l'application : menu **Exporter** → rapport **HTML interactif** (fichier autonome à partager, imprimable en PDF), classeur **Excel** (Synthèse, Poids du rapport, Inutilisés, Objets, Mesures, Constats, Visuels, Dépendances), **Documentation** (HTML ou Markdown) ou JSON.
+
+La **documentation technique** contient les pages et visuels, les tables et colonnes, les mesures avec leur DAX et leur dossier, les relations, les requêtes Power Query avec leurs commentaires, et le **journal des optimisations** appliquées par pbicleaner (`_pbicleaner_backups/journal.json`, écrit après chaque optimisation vérifiée).
 
 ```bash
 python -m pbicleaner analyze Ventes.pbip --html audit.html --xlsx audit.xlsx
+python -m pbicleaner doc Ventes.pbip --html documentation.html --md documentation.md
 ```
 
 ## Ranger les mesures dans des dossiers
@@ -110,7 +145,10 @@ res.to_dict()            # inventaire + usage + constats + graphe (JSON)
 
 `tests/fixtures/SalesDemo` est un PBIP complet (TMDL + PBIR). Il couvre un groupe de calcul, un paramètre de champ, une hiérarchie, des colonnes de tri, un rôle RLS, une relation inactive activée par `USERELATIONSHIP`, une mesure de rapport, un signet, de la mise en forme conditionnelle et un visuel cassé.
 
+`tests/fixtures/PerfDemo` (généré par `tests/make_perf_fixture.py`) reprend les cas de la v0.4 rencontrés sur un vrai rapport : visuels personnalisés (Advance Card, Chiclet Slicer, un visuel déclaré inutilisé), page lourde, signets périmés, tables sources lues plusieurs fois, connexions en dur, fusions, étapes de types, trois tables de dates ; `PerfLegacy.Report` est la variante `report.json` legacy.
+
 ```bash
 pbicleaner analyze tests/fixtures/SalesDemo --all
+pbicleaner analyze tests/fixtures/PerfDemo --all
 pytest
 ```

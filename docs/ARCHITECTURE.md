@@ -1,6 +1,6 @@
 # pbicleaner : périmètre, architecture et modèle de données
 
-Version 0.1 : module d'analyse et de détection des dépendances (PBIP / TMDL).
+Version 0.1 : module d'analyse et de détection des dépendances (PBIP / TMDL). Les ajouts de la v0.4 (poids du rapport, signets, audit Power Query, tables de dates, poids mémoire, documentation) sont décrits au § 8.
 
 ---
 
@@ -44,7 +44,7 @@ Ce sont les cas qui produisent des faux « inutilisés » dans les outils naïfs
 1. **DAX** : ce n'est pas un parseur grammatical complet. Le lexer gère correctement les chaînes, les commentaires, `'Table'`, `[Nom]` et `]]`. Une référence `[X]` non qualifiée est résolue ainsi : mesure, puis colonne de la table hôte, puis colonne unique dans le modèle. Sinon, elle est classée « non résolue » (colonne virtuelle d'`ADDCOLUMNS`, etc.). Une référence de table nue (`COUNTROWS(Sales)`) marque la **table** utilisée, pas toutes ses colonnes.
 2. **Dépendances dynamiques invisibles** : `SELECTEDVALUE` sur un paramètre de champ, des noms de mesures construits par chaîne, Q&A, *personalize visuals*, visuels personnalisés qui stockent des champs hors des projections, calculs de visuel (`NativeVisualCalculation`).
 3. **Consommateurs externes** : autres rapports, Excel, rapports paginés, modèles composites. Ils sont invisibles hors ligne, d'où l'option `--keep` et une future liste blanche persistée.
-4. **Taille mémoire** : sans connexion au moteur (VPAX/DMV), on ne connaît ni la cardinalité ni la taille des colonnes. Le score ne pondère donc pas encore par le poids réel. C'est prévu via la passerelle *live*.
+4. **Taille mémoire** : sans connexion au moteur (VPAX/DMV), on ne connaît ni la cardinalité ni la taille des colonnes. Depuis la v0.4, un `.vpax` peut être chargé à côté d'un `.pbip` (§ 8.5) pour pondérer le score par le poids réel.
 5. **Perspectives et traductions** : elles sont inventoriées mais ne comptent **pas** comme un usage. Le nettoyage devra aussi les mettre à jour (sinon le TMDL devient invalide).
 
 ---
@@ -166,14 +166,18 @@ pbix-cleaner/
 │   │   ├── mquery.py           # références Power Query
 │   │   ├── usage.py            # accessibilité, tables pont, explication
 │   │   ├── rules.py            # constats + score
-│   │   └── analyzer.py         # façade analyze() / AnalysisResult
-│   ├── export/                 # (étape 2) html.py, excel.py, templates/
-│   ├── cleanup/                # planner.py (cascade/blocage), executor.py (éditions TMDL/M/PBIR), runner.py (sauvegarde, dry-run, validation, rollback)
+│   │   ├── analyzer.py         # façade analyze() / AnalysisResult
+│   │   ├── weight.py, report_rules.py  # v0.4 : poids du rapport, signets
+│   │   ├── pq_audit.py         # v0.4 : audit Power Query
+│   │   └── datetables.py       # v0.4 : tables de dates
+│   ├── export/                 # HTML interactif, xlsx.py (Excel stdlib), doc.py (documentation HTML/Markdown)
+│   ├── cleanup/                # planner.py (cascade/blocage), executor.py (éditions TMDL/M/PBIR), runner.py (sauvegarde, dry-run, validation, rollback), fixes.py (corrections v0.4), journal.py
 │   └── web/                    # server.py (http.server stdlib, 127.0.0.1), payload.py, static/index.html (UI)
 └── tests/
     ├── make_fixture.py         # génère le PBIP d'exemple (relisible, régénérable)
     ├── fixtures/SalesDemo/     # PBIP TMDL + PBIR réaliste
     ├── fixtures/LegacyDemo.Report/  # report.json legacy sur le même modèle
+    ├── make_perf_fixture.py    # génère fixtures/PerfDemo (cas v0.4, PBIR + PerfLegacy.Report)
     └── test_*.py               # 22 tests
 ```
 
@@ -201,3 +205,54 @@ Même principe que Measure Killer ou DAX Studio : Power BI Desktop héberge un m
 - **HTML interactif** autonome (`report_template.html` + données JSON intégrées) : synthèse avec jauge et pénalités, inutilisés, objets (recherche, filtres, tri, détail « pourquoi »), tables, constats, visuels par page ; thème clair/sombre ; impression PDF.
 - **Excel** écrit avec la bibliothèque standard (`export/xlsx.py`, OOXML minimal) : Synthèse, Inutilisés (action proposée), Objets, Mesures (DAX, dépendances), Constats, Visuels, Dépendances ; en-têtes figés, filtres, mise en couleur.
 - CLI : `pbicleaner analyze X --html audit.html --xlsx audit.xlsx` ; UI : menu « Exporter ».
+
+
+## 8. v0.4 : évolutions issues de l'optimisation du rapport « Perf V2.5 »
+
+Toutes les détections restent en bibliothèque standard et produisent des `Finding` (règle, sévérité, catégorie, message, recommandation, `cleanup_action`). Deux champs s'ajoutent : `details` (données structurées pour l'UI et les exports) et `fix_key = "RÈGLE@objet"` quand `cleanup_action = "fix"` (correction automatique). Fixture : `tests/fixtures/PerfDemo` (+ `PerfLegacy.Report`), générée par `tests/make_perf_fixture.py`, tests dans `tests/test_v04.py`.
+
+### 8.1 Poids du rapport (`analysis/weight.py`, `analysis/report_rules.py`)
+
+- Loaders : `Report.custom_visuals` = `publicCustomVisuals` (PBIR `definition/report.json` ou `report.json` legacy, clé de premier niveau) + paquets de ressources de type visuel personnalisé (`resourcePackages`, privés). `Visual.has_query` = le visuel lie des champs.
+- Instances : un visuel est personnalisé si son type est déclaré, ou s'il n'est pas natif et finit par un GUID / un horodatage AppSource. Coût estimé : `KB_PER_INSTANCE = 450` Ko par instance affichée (hôte + bac à sable rechargés dans un iframe, sans cache, mesuré sur Report Server mai 2026).
+- `UNUSED_CUSTOM_VISUAL` (id `customvisual:<rapport>/<type>`, hors graphe) : `delete` pour un visuel public (retrait de `publicCustomVisuals`), `review` pour un visuel importé. `CUSTOM_VISUAL_INSTANCES` : instances par page, poids, remplacement natif connu (Advance Card, Chiclet Slicer, …).
+- `HEAVY_PAGE` : objets par page classés en visuels avec requête, formes, boutons, images, zones de texte, groupes, autres ; seuil `AnalysisOptions.heavy_page_threshold` (25, `--heavy-page`, champ de l'onglet).
+- UI : onglet « Poids du rapport » ; Excel : feuille « Poids du rapport ».
+
+### 8.2 Signets
+
+- `Bookmark.visual_states` : `explorationState.sections.<page>.visualContainers.<visuel>.singleVisual` (type, présence d'un `orderBy`), PBIR et legacy (`config.bookmarks`, `explorationState` objet ou chaîne).
+- `BOOKMARK_STALE_VISUAL` (`fix`) : type enregistré ≠ type actuel du visuel de même nom sur la même page. Correction : `visualType` = type actuel, `orderBy` supprimé (`cleanup/fixes.py`).
+- `BOOKMARK_STALE_FIELD` : les références non résolues d'un signet, auparavant `BROKEN_REFERENCE`, deviennent ce constat (avertissement, `review`).
+- Validation après nettoyage : tout nouveau `BOOKMARK_STALE_*` fait échouer la vérification (donc restauration).
+
+### 8.3 Power Query (`analysis/pq_audit.py`)
+
+S'appuie sur le tokenizer de `mquery.py` (chaînes, commentaires, identifiants Unicode).
+
+- `DUPLICATE_SOURCE_READ` : enregistrements de navigation `{[Schema=…, Item=…]}` / `{[Name=…, Kind="Table"|"View"]}` de chaque table chargée et des requêtes non chargées qu'elle lit ; clé = premier connecteur (paramètres remplacés par leur valeur) + schéma + objet.
+- `HARDCODED_CONNECTION` (`fix`) : argument texte d'un connecteur (`Odbc.DataSource`, `Sql.Database(s)`, `OleDb`, `Oracle`, `Web.Contents`, …) égal à la valeur d'un paramètre. Correction : `Param /* pbicleaner AAAA-MM-JJ : "valeur" remplacé par le paramètre Param */`.
+- `MERGE_WITH_QUERY` : `Table.NestedJoin` / `FuzzyNestedJoin` dont la 3e expression est une autre table chargée (pas une étape locale).
+- `MERGEABLE_TYPE_STEPS` (`fix` optionnel, non coché par défaut) : deux étapes `Table.TransformColumnTypes` d'une ligne chacune, consécutives, sans colonne commune, même culture, la première n'étant lue que par la seconde.
+- Les corrections M sont faites **sur place, à nombre de lignes constant** (commentaire à la place de l'étape fusionnée), avant les autres éditions du même passage : les `SourceSpan` restent justes et l'étape « pbicleaner - colonnes supprimées » se place toujours au bon endroit.
+
+### 8.4 Tables de dates (`analysis/datetables.py`)
+
+- Table de dates = `dataCategory: Time`, table calculée `CALENDAR` / `CALENDARAUTO`, ou requête M avec `List.Dates` (tables Date/heure automatique exclues). Plage : `DATE(a,m,j)` du `CALENDAR`, `#date` + nombre de jours de `List.Dates`, « dynamique » sinon.
+- `MULTIPLE_DATE_TABLES` (≥ 2 tables ; avertissement si les plages diffèrent) avec une **proposition en aperçu seulement** : calendrier maître masqué (la table DAX la plus riche, bornes élargies au min/max), puis chaque table en `SELECTCOLUMNS(FILTER(maître, plage d'origine), "Col", maître[Col], …)` ; noms de tables et de colonnes gardés, donc relations, mesures et visuels intacts. Rien n'est écrit.
+
+### 8.5 Poids mémoire
+
+- `SemanticModel.cardinality` : `.vpax` (`ColumnCardinality`), `.pbix` hors ligne (`ColumnStorage.Statistics_DistinctStates`).
+- `AnalysisOptions.vpax` / `--vpax` / bouton de l'onglet : `loaders/vpax.attach_vpax_sizes` rattache tailles et cardinalités d'un `.vpax` au modèle d'un `.pbip` (colonnes appariées par nom, avertissement pour celles qui manquent).
+- Score : si des tailles existent, pénalité « inutilisés » = 40 × moyenne(part en nombre, part en mémoire des colonnes) ; `health` expose `weighted_by_size`, `count_ratio`, `size_ratio`, `unused_size`, `total_size`. Listes d'inutilisés triées par taille ; top 20 des colonnes (`payload.memory`).
+
+### 8.6 Écritures et journal
+
+- `build_plan(result, delete, hide, fix)` : les ids `customvisual:` et les `fix_key` sont planifiés à part (`kind = customvisual` ou `action = fix`), bloqués pour un .pbix ouvert et pour un rapport qui n'est pas un dossier. Toute écriture exige un PBIP TMDL, comme le nettoyage.
+- `Executor` applique d'abord ces corrections (`cleanup/fixes.py` : JSON réécrit dans le style du fichier, indenté ou compact), puis les éditions habituelles. `validate()` vérifie en plus : visuels personnalisés retirés, aucun visuel utilisé privé de sa déclaration, constat corrigé disparu.
+- `cleanup/journal.py` : chaque optimisation et chaque rangement de dossiers vérifiés ajoutent une entrée (date, changements, sauvegarde, score avant/après) à `_pbicleaner_backups/journal.json`.
+
+### 8.7 Documentation (`export/doc.py`)
+
+`pbicleaner doc X --html … --md …` ou menu Exporter : pages et visuels (champs utilisés), tables et colonnes, mesures (DAX, dossier, format), relations, requêtes Power Query avec leurs commentaires `//` et `/* */`, journal des optimisations.

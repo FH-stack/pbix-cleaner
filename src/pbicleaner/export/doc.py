@@ -14,6 +14,7 @@ from typing import Optional
 
 from .. import __version__
 from ..analysis.analyzer import AnalysisResult
+from ..analysis.weight import friendly_name, looks_custom
 from ..cleanup.journal import read_journal
 from ..model import graph as g
 
@@ -66,7 +67,10 @@ def build_doc(result: AnalysisResult, path: str = "") -> dict:
                     continue
                 vid = f"{g.VISUAL}:{rep.name}/{page.id}/{v.id}"
                 fields = sorted({labels.get(e.target, e.target) for e in graph.out_edges(vid)})
-                visuals.append({"title": v.title or v.id, "type": v.visual_type or "?", "hidden": v.is_hidden,
+                vt = v.visual_type or "?"
+                if looks_custom(vt) or vt in {c.name for c in rep.custom_visuals}:
+                    vt = f"{friendly_name(vt)} (visuel personnalisé)"
+                visuals.append({"title": v.title or v.id, "type": vt, "hidden": v.is_hidden,
                                 "fields": fields})
             pages.append({"report": rep.name, "name": page.display_name, "hidden": page.is_hidden,
                           "type": page.page_type, "visuals": visuals})
